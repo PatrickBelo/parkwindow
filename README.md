@@ -2,7 +2,7 @@
 
 **Know when to leave, not just where it's full.** ParkWindow forecasts when blue-permit parking spaces are likely to open in FAU Boca Raton's Garages 1 and 2, then recommends a departure time *before* a commuter leaves home.
 
-> **Status: under construction.** The data pipeline works end to end: ingest readings, flag bad data, forecast, and save a Draft model for review. The recommendation service and web app are next. See [Build progress](#build-progress).
+> **Status: working prototype.** Ingest readings, flag bad data, forecast, score, approve, and get a departure time in the web app. LLM explanations and arrival feedback are in progress. See [Build progress](#build-progress).
 
 Built for CEN 4010 (Principles of Software Engineering) at Florida Atlantic University, Fall 2026.
 
@@ -57,7 +57,7 @@ Clone the repository and create a virtual environment.
 **Windows (PowerShell)**
 
 ```powershell
-git clone https://github.com/<your-username>/parkwindow.git
+git clone https://github.com/PatrickBelo/parkwindow.git
 cd parkwindow
 python -m venv .venv
 .venv\Scripts\Activate.ps1
@@ -68,7 +68,7 @@ copy .env.example .env
 **macOS / Linux**
 
 ```bash
-git clone https://github.com/<your-username>/parkwindow.git
+git clone https://github.com/PatrickBelo/parkwindow.git
 cd parkwindow
 python3 -m venv .venv
 source .venv/bin/activate
@@ -92,40 +92,58 @@ Settings are read from environment variables or a local `.env` file. `.env` is i
 | `LLM_MODEL` | *(empty)* | Model name for the explanation service |
 | `REVIEWER_PASSWORD` | *(empty)* | Reviewer workbench login |
 
-## Run
+## Run the demo
 
-### Build a forecast
+Five commands build an approved forecast, then the web app shows departure times. Run them from the repository folder with the virtual environment active. Dates default to today, so this works on any day.
 
-The pipeline loads readings into a local SQLite database (`data/parkwindow.db`), then builds a forecast from them. These dates give 6 weeks of synthetic history:
+### 1. Build and approve a forecast
 
 ```bash
-python -m parkwindow.pipeline.run ingest --source synthetic --start 2026-10-26 --end 2026-12-04
+python -m parkwindow.pipeline.run ingest --source synthetic
 python -m parkwindow.pipeline.run ingest --source hand_logged
-python -m parkwindow.pipeline.run forecast --as-of 2026-11-20
-python -m parkwindow.pipeline.run models
+python -m parkwindow.pipeline.run forecast
+python -m parkwindow.pipeline.run score --model m001
+python -m parkwindow.pipeline.run approve --model m001 --reviewer "Your Name"
 ```
 
-Expected output includes `Stuck counter: garage_1 at 879 available ... (4 readings excluded)` from the hand log, and a new model listed as `draft`. Drafts are never shown to commuters until a reviewer approves them.
+What each step shows:
 
-Delete `data/parkwindow.db` to start over.
+| Step | What happens | What to look for |
+| --- | --- | --- |
+| `ingest synthetic` | 6 weeks of synthetic readings for Garages 1 and 2 | `Stored ... readings` |
+| `ingest hand_logged` | Real readings I logged from the FAU Parking app | `Stuck counter: garage_1 at 879 available ... (4 readings excluded)` |
+| `forecast` | Builds model `m001` from all but the last 7 days, saved as a **draft** | Drafts are never shown to commuters |
+| `score` | Tests `m001` on the 7 days it never saw | Roughly 92–97% for Garage 1 depending on the day you run it; 100% for Garage 2, which always has room |
+| `approve` | Reviewer approval; refused below 80% | `m001 approved` |
 
-### Start the API server
+`python -m parkwindow.pipeline.run models` lists every model and its status. Delete `data/parkwindow.db` to start over; the next model will be `m001` again.
+
+### 2. Open the web app
 
 ```bash
-uvicorn parkwindow.api.app:app --reload
+uvicorn parkwindow.api.app:app
 ```
 
-Then open <http://127.0.0.1:8000/health> (status check) or <http://127.0.0.1:8000/docs> (interactive API docs).
+Open <http://127.0.0.1:8000> and add a class. Good examples:
 
-### Check the hand log
+| Class | Expected recommendation | Why |
+| --- | --- | --- |
+| Wednesday 11:00 AM, Garage 1 | Leave by 9:25 AM, park by 9:50 AM | Garage 1 is full from about 10:00; spaces open right after the 9:50 class change |
+| Thursday 1:00 PM, Garage 1 | Leave by 11:55 AM, park by 12:20 PM | Tuesday/Thursday classes let out at 12:20 |
+| Monday 6:30 AM | No recommendation, with the reason | Forecasts cover 7:00 AM to 3:00 PM arrivals; it says so instead of guessing |
 
-Look for rejected rows and stuck counters without touching the database:
+Times assume the default 25-minute drive and 8-minute walk. Synthetic history moves with today's date, so a time can occasionally shift by one 10-minute slot. **Delete all my data** at the bottom removes everything stored for your browser.
+
+Try the approval gate: skip `approve`, and the app says no approved forecast exists yet.
+
+### Other commands
 
 ```bash
-python -m parkwindow.pipeline.quality
+python -m parkwindow.pipeline.quality          # check the hand log for bad rows and stuck counters
+python -m parkwindow.pipeline.run --help       # all pipeline and reviewer commands
 ```
 
-More pipeline commands and the web app will be added here as build steps are completed.
+API documentation is at <http://127.0.0.1:8000/docs> while the server runs.
 
 ## Test
 
@@ -152,11 +170,12 @@ Build order follows Section 8.1 of the Solution Design Report.
 - [x] 1. Hand-logged counts, synthetic data generator, occupancy adapter, stuck-counter check (FR-13)
 - [x] 2. Database schema and ingestion job (FR-02; FR-03 deferred, see limitations)
 - [x] 3. Forecast job with Draft model versions (FR-04, FR-05, FR-13)
-- [ ] 4. Permit rule engine and recommendation service (FR-06, FR-07, NFR-01)
-- [ ] 5. Commuter web app (FR-01, FR-10, NFR-03)
+- [x] 4. Permit rule engine, recommendation service, API (FR-06, FR-07, NFR-01)
+- [x] 5. Commuter web app (FR-01, FR-10, NFR-03)
+- [x] Scoring and approval gate, moved up from step 7 (NFR-02, NFR-07)
 - [ ] 6. Explanation service with claim check (FR-08, NFR-08)
-- [ ] 7. Feedback, accuracy monitor, reviewer workbench (FR-11, FR-12, NFR-07)
-- [ ] 8. Hardening: warnings, data deletion, audit log (FR-09, NFR-04, NFR-05)
+- [ ] 7. Arrival feedback (FR-11)
+- [ ] 8. Atypical-period warnings (FR-09); data deletion and audit log already done (NFR-05, NFR-04)
 
 ## Known limitations
 
@@ -164,6 +183,9 @@ Build order follows Section 8.1 of the Solution Design Report.
 - The FAU Parking app's Garage 1 counter appeared stuck during testing, so Garage 1's synthetic curve rests on interview evidence rather than readings.
 - Class change times are placeholders in `config.DISMISSAL_TIMES`. Loading the Registrar's schedule and counting seats per class change (FR-03) is deferred until guest access is confirmed (Q-3).
 - Only Garages 1 and 2 are covered; surface lots without counters are out of scope.
+- Garage 2's count may include its resident (green) floors, which would overstate space for blue permits. Its 100% accuracy reflects a garage that rarely fills, so Garage 1's score is the meaningful one.
+- The reviewer workbench is a command-line step (`score`, `approve`, `restrict`) rather than a web page.
+- A counter frozen at exactly 0 available looks the same as a full garage, so it is not flagged as stuck.
 - Forecasts are advisory. ParkWindow never reserves spaces or overrides Parking Services signage or permit rules.
 
 ## AI assistance

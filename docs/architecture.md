@@ -6,8 +6,8 @@ ParkWindow is a layered client-server application with a nightly Data Intelligen
 
 | ID | Component | Module | Responsibility |
 | --- | --- | --- | --- |
-| C1 | Commuter web app | `web/` | Schedule entry, recommendation view, feedback |
-| C2 | Reviewer workbench | `web/` | Accuracy report; approve or restrict model versions |
+| C1 | Commuter web app | `web/static/` | Schedule entry, recommendation view, data deletion |
+| C2 | Reviewer workbench | `pipeline/run.py` (command line) | Accuracy report; approve or restrict model versions |
 | C3 | API layer | `api/app.py` | Validates requests, checks device token or reviewer login, routes |
 | C4 | Recommendation service | `services/recommendation.py` | Arrival slot, depart-by time, backup facility, warnings |
 | C5 | Permit rule engine | `services/permits.py` | Filters facilities by permit color and time of day |
@@ -15,7 +15,7 @@ ParkWindow is a layered client-server application with a nightly Data Intelligen
 | C7 | Feedback service | `services/feedback.py` | Stores one arrival outcome per recommendation |
 | C8 | Ingestion job | `pipeline/ingestion.py`, `pipeline/sources.py`, `pipeline/quality.py` | Loads occupancy through the adapter and the class schedule; rejects bad rows; flags stuck counters |
 | C9 | Forecast job | `pipeline/forecast.py` | Slot probabilities, confidence, turnover flags; saves a Draft model |
-| C10 | Accuracy monitor | `pipeline/accuracy.py` | Weekly accuracy; restricts models below 80% |
+| C10 | Accuracy monitor | `pipeline/accuracy.py` | Held-out accuracy; approval gate at 80%; restrict |
 | C11 | Database | `db.py` | SQLite storage and audit log |
 
 All modules live under `src/parkwindow/`.

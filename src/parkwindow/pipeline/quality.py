@@ -18,12 +18,13 @@ from datetime import datetime
 from itertools import groupby
 
 from parkwindow import config
-from parkwindow.models import Facility, OccupancyRecord
+from parkwindow.models import DataSource, Facility, OccupancyRecord
 
 
 @dataclass(frozen=True)
 class StuckRun:
     facility: Facility
+    source: DataSource
     start: datetime
     end: datetime
     available: int
@@ -43,22 +44,26 @@ def find_stuck_counters(records: list[OccupancyRecord]) -> list[StuckRun]:
     """Return weekday-peak runs where a facility's count never changed.
 
     A run counts as stuck when it has at least STUCK_MIN_READINGS readings
-    spanning at least STUCK_MIN_SPAN_MINUTES.
+    spanning at least STUCK_MIN_SPAN_MINUTES. Runs at 0 available are never
+    flagged: a full garage legitimately reads 0 for long stretches.
     """
-    by_day: dict[tuple[Facility, object], list[OccupancyRecord]] = defaultdict(list)
+    by_day: dict[tuple[Facility, DataSource, object], list[OccupancyRecord]] = defaultdict(list)
     for record in records:
         if _in_peak(record):
-            by_day[(record.facility, record.timestamp.date())].append(record)
+            by_day[(record.facility, record.source, record.timestamp.date())].append(record)
 
     stuck: list[StuckRun] = []
-    for (facility, _), day_records in sorted(by_day.items(), key=lambda kv: (kv[0][0].value, kv[0][1])):
+    ordered = sorted(by_day.items(), key=lambda kv: (kv[0][0].value, kv[0][1].value, kv[0][2]))
+    for (facility, source, _), day_records in ordered:
         day_records.sort(key=lambda r: r.timestamp)
         for _, group in groupby(day_records, key=lambda r: r.occupied):
             run = list(group)
             span = (run[-1].timestamp - run[0].timestamp).total_seconds() / 60
+            if run[0].available == 0:
+                continue  # full, not frozen
             if len(run) >= config.STUCK_MIN_READINGS and span >= config.STUCK_MIN_SPAN_MINUTES:
                 stuck.append(
-                    StuckRun(facility, run[0].timestamp, run[-1].timestamp, run[0].available, len(run))
+                    StuckRun(facility, source, run[0].timestamp, run[-1].timestamp, run[0].available, len(run))
                 )
     return stuck
 

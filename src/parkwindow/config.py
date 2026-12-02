@@ -57,7 +57,8 @@ class FacilityProfile:
 
     capacity: int
     early_fill: float        # fraction occupied at DAY_START
-    peak_fill: float         # fraction occupied at the late-morning plateau
+    peak_fill: float         # demand at the late-morning plateau; above 1.0 means
+                             # more cars than spaces (the garage reads full and cars circle)
     peak_reached: time       # when the plateau is reached
     afternoon_fill: float    # fraction occupied at DAY_END
     dismissal_release: float # fraction of capacity freed by a class change
@@ -66,11 +67,13 @@ class FacilityProfile:
 
 FACILITY_PROFILES = {
     # Capacity from the FAU Parking app ("662 of 1022 spots available").
-    # Peak fill is an assumption from the Adam Hamadeh interview: Garage 1
-    # is effectively full for 8am-2pm arrivals. No reliable app readings yet:
+    # Peak demand is an assumption from the Adam Hamadeh interview: Garage 1
+    # is effectively full for 8am-2pm arrivals and spaces appear only as
+    # students leave class. 1.02 reproduces that: full from about 9:30, with
+    # short openings after each class change. No reliable app readings yet:
     # its counter appeared stuck on 2026-11-18.
     "garage_1": FacilityProfile(
-        capacity=1022, early_fill=0.35, peak_fill=0.99, peak_reached=time(9, 45),
+        capacity=1022, early_fill=0.35, peak_fill=1.02, peak_reached=time(9, 45),
         afternoon_fill=0.70, dismissal_release=0.04, noise=0.01,
     ),
     # Capacity is FAU's published design capacity (1,030 across five levels);

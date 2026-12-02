@@ -102,6 +102,7 @@ class Forecast:
     turnover_flag: bool
     model_version: str
     dismissal_note: str | None = None  # FR-05: names the dismissal behind a flag
+    samples: int | None = None         # days of history behind the probability
 
     def __post_init__(self) -> None:
         if not 0.0 <= self.probability <= 1.0:
@@ -136,6 +137,7 @@ class Recommendation:
     id: str
     entry_id: str
     depart_by: time
+    arrive_by: time
     facility: Facility
     backup_facility: Facility | None
     probability: float

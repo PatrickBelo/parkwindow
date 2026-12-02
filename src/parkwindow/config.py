@@ -22,6 +22,7 @@ FREE_SPACE_MARGIN = 5             # A slot "has space" if at least this many are
 HISTORY_WEEKS = 4                 # Matching weekdays used per forecast
 PARK_SEARCH_MINUTES = 10          # "Find a space within 10 minutes"
 TARGET_LIKELIHOOD = 0.8           # FR-06 default target
+USUAL_BUFFER_MINUTES = 30        # FR-06 fallback: the buffer commuters use today (interview)
 HIGH_CONFIDENCE = 0.8             # Confidence cutoffs
 MEDIUM_CONFIDENCE = 0.5
 TURNOVER_LOOKBACK_MINUTES = 15    # FR-05: dismissal must fall in this window

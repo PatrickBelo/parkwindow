@@ -8,6 +8,7 @@ import pytest
 
 from parkwindow import config, db
 from parkwindow.models import Confidence, DataSource, Facility, ModelStatus
+from parkwindow.text import clock
 from parkwindow.pipeline.forecast import (
     classify,
     dismissal_before,
@@ -52,7 +53,7 @@ def test_fr05_each_turnover_flag_names_a_dismissal_in_prior_15_minutes(loaded) -
     for f in flagged:
         dismissal = dismissal_before(f.weekday, f.slot_start)
         assert dismissal is not None
-        assert f"{dismissal:%H:%M}" in f.dismissal_note
+        assert clock(dismissal) in f.dismissal_note
     assert all(f.dismissal_note is None for f in forecasts if not f.turnover_flag)
 
 

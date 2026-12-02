@@ -24,6 +24,7 @@ from collections import defaultdict
 from datetime import date, datetime, time, timedelta
 
 from parkwindow import config, db
+from parkwindow.text import clock
 from parkwindow.models import (
     Confidence,
     DataSource,
@@ -128,7 +129,7 @@ def build_forecasts(
                         turnover_flag=flag,
                         model_version=model_id,
                         dismissal_note=(
-                            f"spaces open after the {dismissal:%H:%M} class change" if flag else None
+                            f"spaces open after the {clock(dismissal)} class change" if flag else None
                         ),
                     )
                 )

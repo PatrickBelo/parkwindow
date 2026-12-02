@@ -2,7 +2,7 @@
 
 **Know when to leave, not just where it's full.** ParkWindow forecasts when blue-permit parking spaces are likely to open in FAU Boca Raton's Garages 1 and 2, then recommends a departure time *before* a commuter leaves home.
 
-> **Status: under construction.** This repository currently holds the project skeleton: the package layout, data models, configuration, a health-check API, and the test harness. See [Build progress](#build-progress) for what works today.
+> **Status: under construction.** The data pipeline works end to end: ingest readings, flag bad data, forecast, and save a Draft model for review. The recommendation service and web app are next. See [Build progress](#build-progress).
 
 Built for CEN 4010 (Principles of Software Engineering) at Florida Atlantic University, Fall 2026.
 
@@ -94,7 +94,22 @@ Settings are read from environment variables or a local `.env` file. `.env` is i
 
 ## Run
 
-Start the API server:
+### Build a forecast
+
+The pipeline loads readings into a local SQLite database (`data/parkwindow.db`), then builds a forecast from them. These dates give 6 weeks of synthetic history:
+
+```bash
+python -m parkwindow.pipeline.run ingest --source synthetic --start 2026-10-26 --end 2026-12-04
+python -m parkwindow.pipeline.run ingest --source hand_logged
+python -m parkwindow.pipeline.run forecast --as-of 2026-11-20
+python -m parkwindow.pipeline.run models
+```
+
+Expected output includes `Stuck counter: garage_1 at 879 available ... (4 readings excluded)` from the hand log, and a new model listed as `draft`. Drafts are never shown to commuters until a reviewer approves them.
+
+Delete `data/parkwindow.db` to start over.
+
+### Start the API server
 
 ```bash
 uvicorn parkwindow.api.app:app --reload
@@ -102,7 +117,9 @@ uvicorn parkwindow.api.app:app --reload
 
 Then open <http://127.0.0.1:8000/health> (status check) or <http://127.0.0.1:8000/docs> (interactive API docs).
 
-Check the hand-logged counts for rejected rows and stuck counters:
+### Check the hand log
+
+Look for rejected rows and stuck counters without touching the database:
 
 ```bash
 python -m parkwindow.pipeline.quality
@@ -133,8 +150,8 @@ Build order follows Section 8.1 of the Solution Design Report.
 
 - [x] Repository skeleton, data models, configuration, health-check API, CI
 - [x] 1. Hand-logged counts, synthetic data generator, occupancy adapter, stuck-counter check (FR-13)
-- [ ] 2. Database schema and ingestion job (FR-02, FR-03)
-- [ ] 3. Forecast job (FR-04, FR-05, FR-13)
+- [x] 2. Database schema and ingestion job (FR-02; FR-03 deferred, see limitations)
+- [x] 3. Forecast job with Draft model versions (FR-04, FR-05, FR-13)
 - [ ] 4. Permit rule engine and recommendation service (FR-06, FR-07, NFR-01)
 - [ ] 5. Commuter web app (FR-01, FR-10, NFR-03)
 - [ ] 6. Explanation service with claim check (FR-08, NFR-08)
@@ -145,7 +162,7 @@ Build order follows Section 8.1 of the Solution Design Report.
 
 - Occupancy data is synthetic, calibrated only by a few days of hand-logged counts, so real-world forecast accuracy is unproven.
 - The FAU Parking app's Garage 1 counter appeared stuck during testing, so Garage 1's synthetic curve rests on interview evidence rather than readings.
-- Class change times are placeholders until the Registrar's schedule is loaded (build step 2).
+- Class change times are placeholders in `config.DISMISSAL_TIMES`. Loading the Registrar's schedule and counting seats per class change (FR-03) is deferred until guest access is confirmed (Q-3).
 - Only Garages 1 and 2 are covered; surface lots without counters are out of scope.
 - Forecasts are advisory. ParkWindow never reserves spaces or overrides Parking Services signage or permit rules.
 

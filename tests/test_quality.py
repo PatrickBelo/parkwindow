@@ -50,6 +50,10 @@ def test_fr13_short_or_brief_runs_are_not_flagged() -> None:
     assert find_stuck_counters(two_readings + brief) == []
 
 
+def test_fr13_a_full_garage_reading_zero_is_not_flagged() -> None:
+    assert find_stuck_counters(readings(WEDNESDAY_10AM, [0, 0, 0, 0, 0])) == []
+
+
 def test_fr13_off_peak_and_weekend_runs_are_not_flagged() -> None:
     evening = readings(datetime(2026, 11, 18, 18, 0), [900, 900, 900, 900])
     saturday = readings(datetime(2026, 11, 21, 10, 0), [900, 900, 900, 900])

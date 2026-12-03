@@ -2,9 +2,12 @@
 
 **Know when to leave, not just where it's full.** ParkWindow forecasts when blue-permit parking spaces are likely to open in FAU Boca Raton's Garages 1 and 2, then recommends a departure time *before* a commuter leaves home.
 
-> **Status: working prototype.** Forecasts are driven by FAU's real Fall 2026 class schedule and calibrated against hand-logged garage counts. Ingest, flag bad data, forecast, score, approve, and get a departure time in the web app. See [Build progress](#build-progress).
+> **Working prototype.** Forecasts are driven by FAU's real Fall 2026 class schedule and calibrated against hand-logged garage counts. See [What was built](#what-was-built).
 
 Built for CEN 4010 (Principles of Software Engineering) at Florida Atlantic University, Fall 2026.
+
+- **Solution Design Report:** *[link to the PDF]*
+- **Recorded demo:** *[link to the video]*
 
 ---
 
@@ -48,7 +51,6 @@ More detail: [docs/architecture.md](docs/architecture.md) · [docs/traceability.
 
 - Python 3.11 or newer
 - Git
-- An LLM API key is **not** needed until the explanation service (build step 6); without one, ParkWindow uses template explanations.
 
 ## Setup
 
@@ -80,7 +82,7 @@ If PowerShell blocks the activation script, run `Set-ExecutionPolicy -Scope Curr
 
 ## Configuration
 
-Settings are read from environment variables or a local `.env` file. `.env` is ignored by Git; never commit it.
+Everything works with the defaults below. To change one, copy `.env.example` to `.env` and edit it; `.env` is ignored by Git.
 
 | Variable | Default | Purpose |
 | --- | --- | --- |
@@ -88,9 +90,6 @@ Settings are read from environment variables or a local `.env` file. `.env` is i
 | `OCCUPANCY_SOURCE` | `synthetic` | `synthetic` or `hand_logged` |
 | `HAND_LOG_PATH` | `data/hand_logged/hand_log.csv` | Hand-logged counts, when used |
 | `SYNTHETIC_SEED` | `42` | Seed for repeatable synthetic data |
-| `LLM_API_KEY` | *(empty)* | Explanation service; blank means template text only |
-| `LLM_MODEL` | *(empty)* | Model name for the explanation service |
-| `REVIEWER_PASSWORD` | *(empty)* | Reviewer workbench login |
 
 ## Run the demo
 
@@ -162,7 +161,7 @@ API documentation is at <http://127.0.0.1:8000/docs> while the server runs.
 pytest
 ```
 
-Tests are named after the validation questions in the Solution Design Report. Tests for features not built yet are marked **skipped** with the build step that will enable them, so the test run doubles as a progress report.
+126 tests, each named after the requirement and validation question it checks (for example, `test_fr07_never_recommends_disallowed_facility`). GitHub Actions runs them on every push. [docs/traceability.md](docs/traceability.md) maps every requirement to its code and tests.
 
 ## Data
 
@@ -181,21 +180,22 @@ The synthetic generator combines them: the schedule decides when garages fill an
 
 **No personal data** is collected or stored: no names, student IDs, license plates, or locations. Commuters are identified only by an anonymous device token. The schedule download keeps no instructor names.
 
-## Build progress
+## What was built
 
-Build order follows Section 8.1 of the Solution Design Report.
-
-- [x] Repository skeleton, data models, configuration, health-check API, CI
-- [x] 1. Hand-logged counts, synthetic data generator, occupancy adapter, stuck-counter check (FR-13)
-- [x] 2. Database schema and ingestion job (FR-02)
-- [x] 3. Forecast job with Draft model versions (FR-04, FR-05, FR-13)
-- [x] 4. Permit rule engine, recommendation service, API (FR-06, FR-07, NFR-01)
-- [x] 5. Commuter web app (FR-01, FR-10, NFR-03)
-- [x] Scoring and approval gate, moved up from step 7 (NFR-02, NFR-07)
-- [x] FAU class schedule drives the synthetic data; switch garages when another lets you leave 30+ minutes later (FR-03, FR-06)
-- [ ] 6. Explanation service with claim check (FR-08, NFR-08)
-- [ ] 7. Arrival feedback (FR-11)
-- [ ] 8. Atypical-period warnings (FR-09); data deletion and audit log already done (NFR-05, NFR-04)
+| Requirement | Status |
+| --- | --- |
+| Ingest garage counts; reject bad rows; exclude stuck counters (FR-02, FR-13) | Built |
+| Turn FAU's class schedule into demand by garage (FR-03) | Built |
+| Forecast each 10-minute arrival slot; flag openings after class changes (FR-04, FR-05) | Built |
+| Score on unseen days; approve only at 80%+; only approved forecasts reach commuters (NFR-02, NFR-07) | Built |
+| Departure time, backup garage, permit rules, garage switch, usual-buffer fallback (FR-06, FR-07) | Built |
+| Plain-language explanation built from forecast values only (FR-08) | Built, as templates |
+| Stale-data and early-semester warnings (FR-09) | Built |
+| Web app: add classes, see recommendations, delete all data (FR-01, FR-10, NFR-05) | Built |
+| Arrival feedback after parking (FR-11) | Not built |
+| AI-written explanations (LLM) | Not built, by decision: templates already say everything a commuter needs, with no risk of invented numbers |
+| Reviewer web page | Replaced by the `score`, `approve`, and `restrict` commands |
+| Public deployment | Replaced by local run instructions and a recorded demo |
 
 ## Known limitations
 

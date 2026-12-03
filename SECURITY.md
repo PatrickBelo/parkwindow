@@ -12,7 +12,7 @@ These follow the non-functional requirements in the Solution Design Report.
 | --- | --- |
 | NFR-05 Privacy | Only schedule times, buildings, and facility preferences are stored, linked to an anonymous device token. No names, student IDs, license plates, or location tracking. A user can delete all their data in one action. |
 | NFR-06 Security | Secrets live in environment variables or an untracked `.env` file, never in the repository. Any university data is read-only and never committed. ParkWindow has no write access to FAU systems. |
-| NFR-08 AI use | The LLM receives only forecast values and facility names, never personal data. |
+| NFR-08 AI use | No generative AI runs in the prototype. Explanations are templates filled only with forecast values. |
 | NFR-12 Data | Only synthetic, public, or explicitly authorized data is used, and each dataset is labeled with its origin. |
 
 ## Before every push

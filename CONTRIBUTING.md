@@ -24,8 +24,7 @@ Keep each commit to one logical change.
 ## Tests
 
 - Name tests after the validation question they answer: `test_fr07_never_recommends_disallowed_facility`.
-- Mark tests for unbuilt features with `pytest.mark.skip(reason="Build step N")` rather than deleting them.
-- Never call a live LLM API in tests; use the template fallback or a stub.
+- Tests must not depend on the network or on today's date; pass dates in explicitly.
 
 ## Data and secrets
 

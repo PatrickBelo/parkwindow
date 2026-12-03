@@ -11,8 +11,8 @@ ParkWindow is a layered client-server application with a nightly Data Intelligen
 | C3 | API layer | `api/app.py` | Validates requests, checks device token or reviewer login, routes |
 | C4 | Recommendation service | `services/recommendation.py` | Arrival slot, depart-by time, backup facility, warnings |
 | C5 | Permit rule engine | `services/permits.py` | Filters facilities by permit color and time of day |
-| C6 | Explanation service | `services/explanation.py` | LLM phrasing, claim check, template fallback |
-| C7 | Feedback service | `services/feedback.py` | Stores one arrival outcome per recommendation |
+| C6 | Explanation service | `services/explanation.py` | Template explanation built only from forecast values |
+| C7 | Feedback service | Not built | Arrival feedback (FR-11) was cut from the prototype |
 | C8 | Ingestion job | `pipeline/ingestion.py`, `pipeline/sources.py`, `pipeline/quality.py`, `pipeline/schedule.py` | Loads occupancy through the adapter; turns the class schedule into demand by garage; rejects bad rows; flags stuck counters |
 | C9 | Forecast job | `pipeline/forecast.py` | Slot probabilities, confidence, turnover flags; saves a Draft model |
 | C10 | Accuracy monitor | `pipeline/accuracy.py` | Held-out accuracy; approval gate at 80%; restrict |
@@ -26,11 +26,11 @@ All modules live under `src/parkwindow/`.
 | --- | --- | --- | --- |
 | I-1 | `POST /v1/schedule-entries` | Sync | `api/app.py` |
 | I-2 | `GET /v1/recommendations/{entry}` | Sync | `api/app.py` |
-| I-3 | `POST /v1/feedback` | Sync | `api/app.py` |
+| I-3 | `POST /v1/feedback` | Not built | |
 | I-4 | `DELETE /v1/me` | Sync | `api/app.py` |
 | I-5 | `OccupancySource.fetch(start, end)` | Async, nightly | `pipeline/sources.py` |
 | I-6 | `scripts/fetch_schedule.py --term`, then `CampusSchedule` | Once per term | `scripts/`, `pipeline/schedule.py` |
-| I-7 | `explain(payload)` | Sync, 5 s timeout | `services/explanation.py` |
+| I-7 | `explain(data)` | Sync, in process | `services/explanation.py` |
 | I-8 | `POST /v1/models/{id}/approve` | Sync | `api/app.py` |
 
 ## Rules of the road
@@ -38,7 +38,7 @@ All modules live under `src/parkwindow/`.
 - The API layer never touches the database directly; it calls services, and services call `db.py`.
 - The recommendation service reads only **Validated** model versions.
 - The permit filter runs before any recommendation is built.
-- The LLM receives forecast values only, never schedule entries or tokens.
+- Explanations use only forecast values, never schedule entries or tokens.
 - Swapping data sources means writing a new `OccupancySource`; nothing downstream changes.
 
 ## Forecasting rules

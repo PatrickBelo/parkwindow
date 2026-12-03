@@ -42,7 +42,7 @@ def test_nfr04_model_records_its_dataset_version(loaded) -> None:
     row = loaded.execute(
         "SELECT dataset_version FROM model_versions WHERE id = ?", (model.id,)
     ).fetchone()
-    assert row["dataset_version"] == "synthetic-v1-seed42"
+    assert row["dataset_version"] == "synthetic-v2-schedule202608-seed42"
 
 
 def test_fr05_each_turnover_flag_names_a_dismissal_in_prior_15_minutes(loaded) -> None:
@@ -51,22 +51,40 @@ def test_fr05_each_turnover_flag_names_a_dismissal_in_prior_15_minutes(loaded) -
 
     assert flagged, "expected turnover windows after class changes"
     for f in flagged:
-        dismissal = dismissal_before(f.weekday, f.slot_start)
+        dismissal = dismissal_before(f.facility, f.weekday, f.slot_start)
         assert dismissal is not None
         assert clock(dismissal) in f.dismissal_note
     assert all(f.dismissal_note is None for f in forecasts if not f.turnover_flag)
 
 
-def test_garage_1_opens_only_after_class_changes_on_wednesdays(loaded) -> None:
-    """The behavior from the interview: full late morning, except right after classes let out."""
-    forecasts = db.load_forecasts(loaded, run_forecast(loaded, AS_OF).id)
+def test_early_semester_garage_1_opens_only_after_class_changes(early_semester) -> None:
+    """Interview + schedule: full from mid-morning, with openings at FAU's real class changes."""
+    model = db.latest_validated_model(early_semester)
     wednesday = {
-        f.slot_start: f for f in forecasts
+        f.slot_start: f for f in db.load_forecasts(early_semester, model.id)
         if f.facility is Facility.GARAGE_1 and f.weekday == 2
     }
     assert wednesday[time(10, 30)].probability == 0.0
-    assert wednesday[time(10, 50)].turnover_flag
-    assert wednesday[time(10, 50)].probability > wednesday[time(10, 30)].probability
+    for change in (time(10, 50), time(12, 20), time(13, 50)):
+        assert wednesday[change].turnover_flag
+        assert wednesday[change].probability > wednesday[time(10, 30)].probability
+
+
+def test_late_semester_garage_1_has_room_all_day(loaded) -> None:
+    """Hand log, 2026-12-03: Garage 1 never dropped below 95 open spaces."""
+    forecasts = db.load_forecasts(loaded, run_forecast(loaded, AS_OF).id)
+    garage_1 = [f for f in forecasts if f.facility is Facility.GARAGE_1]
+    assert min(f.probability for f in garage_1) >= 0.75
+
+
+def test_mondays_are_lighter_than_midweek(early_semester) -> None:
+    """From the schedule: far fewer classes meet on Mondays near Garage 1."""
+    model = db.latest_validated_model(early_semester)
+    at_1030 = {
+        f.weekday: f.probability for f in db.load_forecasts(early_semester, model.id)
+        if f.facility is Facility.GARAGE_1 and f.slot_start == time(10, 30)
+    }
+    assert at_1030[0] > at_1030[2]
 
 
 def test_fr13_forecast_excludes_stuck_counter_readings(loaded) -> None:

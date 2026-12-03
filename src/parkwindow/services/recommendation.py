@@ -6,9 +6,10 @@ Section 7.5, rule 5:
 - The arrival slot is the latest slot whose chance of a space meets the
   target (default 80%) and still leaves PARK_SEARCH_MINUTES plus the walk
   before class. Depart-by = arrival slot minus drive time.
-- If the preferred garage never meets the target, try the other allowed
-  garages; if none does, return a Low-confidence result with the commuter's
-  usual buffer instead of guessing.
+- Prefer the commuter's garage, but switch to another allowed garage when it
+  never meets the target or when another lets them leave at least
+  SWITCH_GAIN_MINUTES later. If none meets it, return a Low-confidence
+  result with the commuter's usual buffer instead of guessing.
 - Warn when the forecast's data is stale (FR-09).
 """
 
@@ -45,6 +46,17 @@ def _shift(t: time, minutes: int) -> time:
     return (datetime.combine(date.min, t) + timedelta(minutes=minutes)).time()
 
 
+def _minutes_between(earlier: time, later: time) -> int:
+    return (later.hour * 60 + later.minute) - (earlier.hour * 60 + earlier.minute)
+
+
+def _duration(minutes: int) -> str:
+    hours, rest = divmod(minutes, 60)
+    if not hours:
+        return f"{rest} minutes"
+    return f"{hours} hour{'s' if hours > 1 else ''}" + (f" {rest} minutes" if rest else "")
+
+
 def recommend(
     conn: sqlite3.Connection,
     entry: ScheduleEntry,
@@ -74,26 +86,41 @@ def recommend(
         if f.weekday == entry.weekday
     }
     allowed = allowed_facilities(permit, latest)
-    order = sorted(allowed, key=lambda f: f is not entry.preferred_facility)
     warnings: list[str] = []
 
-    chosen: tuple[Facility, time] | None = None
-    for facility in order:
+    # The latest arrival slot that meets the target, for each allowed garage.
+    latest_ok: dict[Facility, time] = {}
+    for facility in allowed:
         for slot in reversed(candidates):
             if forecasts[(facility, slot)].probability >= target:
-                chosen = (facility, slot)
+                latest_ok[facility] = slot
                 break
-        if chosen:
-            break
+
+    # Prefer the commuter's garage, unless another lets them leave much later.
+    preferred = entry.preferred_facility
+    chosen: tuple[Facility, time] | None = None
+    if preferred in latest_ok:
+        chosen = (preferred, latest_ok[preferred])
+    others = {f: s for f, s in latest_ok.items() if f is not preferred}
+    if others:
+        other, other_slot = max(others.items(), key=lambda item: item[1])
+        gain = _minutes_between(chosen[1], other_slot) if chosen else None
+        if chosen is None:
+            warnings.append(
+                f"{facility_name(preferred.value)} is unlikely to have space in time, "
+                f"so {facility_name(other.value)} is recommended instead."
+            )
+            chosen = (other, other_slot)
+        elif gain >= config.SWITCH_GAIN_MINUTES:
+            warnings.append(
+                f"{facility_name(other.value)} lets you leave {_duration(gain)} later than "
+                f"{facility_name(preferred.value)}, so it is recommended instead."
+            )
+            chosen = (other, other_slot)
 
     if chosen:
         facility, slot = chosen
         forecast = forecasts[(facility, slot)]
-        if facility is not entry.preferred_facility:
-            warnings.append(
-                f"{facility_name(entry.preferred_facility.value)} is unlikely to have space "
-                f"in time, so {facility_name(facility.value)} is recommended instead."
-            )
         others = [f for f in allowed if f is not facility]
         backup = max(others, key=lambda f: forecasts[(f, slot)].probability, default=None)
         arrive_by = slot

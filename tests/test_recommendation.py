@@ -128,8 +128,23 @@ def test_nfr04_recommendation_names_its_model_and_explanation_source(approved) -
     assert stored["entry_id"] == "e1"
 
 
-def test_wednesday_11am_class_targets_the_950_class_change(approved) -> None:
-    """End to end on synthetic data: Garage 1 is full 10:10-10:40, so aim for the 9:50 opening."""
-    rec = ask(approved, entry(weekday=2, start=time(11, 0)))
-    assert rec.arrive_by == time(9, 50)
-    assert "9:50 AM class change" in rec.explanation
+def test_fr06_switches_when_another_garage_lets_you_leave_much_later(early_semester) -> None:
+    """Early semester, Thursday 11:00: Garage 1 means arriving by 9:00; Garage 2 has room at 10:40."""
+    rec = ask(early_semester, entry(weekday=3, start=time(11, 0)))
+    assert rec.facility is Facility.GARAGE_2
+    assert rec.backup_facility is Facility.GARAGE_1
+    assert rec.arrive_by == time(10, 40)
+    assert any("Garage 2 lets you leave 1 hour 40 minutes later" in w for w in rec.warnings)
+
+
+def test_class_change_opening_is_named_in_the_explanation(early_semester) -> None:
+    """Early semester, Wednesday 12:40: Garage 1 opens right after the 12:20 class change."""
+    rec = ask(early_semester, entry(weekday=2, start=time(12, 40)))
+    assert (rec.facility, rec.arrive_by) == (Facility.GARAGE_1, time(12, 20))
+    assert "12:20 PM class change" in rec.explanation
+
+
+def test_late_semester_garage_1_works_up_to_the_last_minute(approved) -> None:
+    rec = ask(approved, entry(weekday=3, start=time(11, 0)))
+    assert (rec.facility, rec.arrive_by, rec.depart_by) == (Facility.GARAGE_1, time(10, 40), time(10, 15))
+    assert all("lets you leave" not in w for w in rec.warnings)  # no reason to switch

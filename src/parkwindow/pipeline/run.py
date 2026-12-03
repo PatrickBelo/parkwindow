@@ -1,11 +1,11 @@
 """Pipeline and reviewer command line.
 
-Defaults are relative to today, so the demo works on any day:
+Synthetic data follows the Fall 2026 class schedule, so it covers that term:
 
-    python -m parkwindow.pipeline.run ingest --source synthetic   # last 6 weeks
+    python -m parkwindow.pipeline.run ingest --source synthetic   # the whole Fall 2026 term
     python -m parkwindow.pipeline.run ingest --source hand_logged
-    python -m parkwindow.pipeline.run forecast                    # trains on all but the last 7 days
-    python -m parkwindow.pipeline.run score   --model m001        # tests on those 7 days
+    python -m parkwindow.pipeline.run forecast --as-of 2026-09-18 # trains on the 4 weeks before
+    python -m parkwindow.pipeline.run score   --model m001        # tests on the 7 days after
     python -m parkwindow.pipeline.run approve --model m001 --reviewer "Patrick Belo"
     python -m parkwindow.pipeline.run models
 """
@@ -21,6 +21,7 @@ from parkwindow.config import Settings
 from parkwindow.pipeline.accuracy import ApprovalRefused, approve_model, restrict_model, score_model
 from parkwindow.pipeline.forecast import run_forecast
 from parkwindow.pipeline.ingestion import run_ingestion
+from parkwindow.pipeline.schedule import campus_schedule
 from parkwindow.pipeline.sources import HandLoggedCsvSource, SyntheticSource
 
 HELD_OUT_DAYS = 7
@@ -36,13 +37,13 @@ def build_parser() -> argparse.ArgumentParser:
 
     ingest = commands.add_parser("ingest", help="load occupancy readings into the database")
     ingest.add_argument("--source", choices=["synthetic", "hand_logged"])
-    ingest.add_argument("--start", type=_date, help="first day (synthetic; default 6 weeks ago)")
-    ingest.add_argument("--end", type=_date, help="last day, inclusive (synthetic; default today)")
+    ingest.add_argument("--start", type=_date, help="first day (synthetic; default: term start)")
+    ingest.add_argument("--end", type=_date, help="last day, inclusive (synthetic; default: term end)")
 
     forecast = commands.add_parser("forecast", help="build a Draft model from stored readings")
     forecast.add_argument("--as-of", type=_date,
-                          help=f"use readings up to this day (default: {HELD_OUT_DAYS} days ago, "
-                               "leaving the last week for scoring)")
+                          help=f"use readings up to this day (default: {HELD_OUT_DAYS} days before "
+                               "today or the term's end, leaving a week for scoring)")
 
     score = commands.add_parser("score", help="test a model on the days after its data ends")
     score.add_argument("--model", required=True)
@@ -69,8 +70,9 @@ def main(argv: list[str] | None = None) -> int:
 
     if args.command == "ingest":
         if (args.source or settings.occupancy_source) == "synthetic":
-            end = args.end or today
-            start = args.start or end - timedelta(weeks=6)
+            term = campus_schedule()
+            start = args.start or term.term_start
+            end = args.end or term.term_end
             source = SyntheticSource(settings.synthetic_seed)
             window = (datetime.combine(start, datetime.min.time()),
                       datetime.combine(end + timedelta(days=1), datetime.min.time()))
@@ -85,7 +87,8 @@ def main(argv: list[str] | None = None) -> int:
                   f"{run.start:%Y-%m-%d %H:%M}-{run.end:%H:%M} ({run.readings} readings excluded)")
 
     elif args.command == "forecast":
-        model = run_forecast(conn, args.as_of or today - timedelta(days=HELD_OUT_DAYS))
+        latest = min(today, campus_schedule().term_end)
+        model = run_forecast(conn, args.as_of or latest - timedelta(days=HELD_OUT_DAYS))
         print(f"Created {model.id} (draft) from {model.data_start} to {model.data_end}")
         print(f"Next: python -m parkwindow.pipeline.run score --model {model.id}")
 

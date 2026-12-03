@@ -10,10 +10,13 @@ import pytest
 from parkwindow import config
 from parkwindow.models import DataSource, Facility
 from parkwindow.pipeline.quality import find_stuck_counters
+from parkwindow.pipeline.schedule import campus_schedule
 from parkwindow.pipeline.sources import (
     HandLoggedCsvSource,
     SyntheticSource,
-    dismissal_dip,
+    class_change_opening,
+    semester_peak,
+    weekday_load,
 )
 
 REPO = Path(__file__).resolve().parents[1]
@@ -110,7 +113,8 @@ def test_committed_hand_log_has_no_rejected_rows() -> None:
 
 # --- Synthetic generator ---------------------------------------------------------
 
-WEEK = (datetime(2026, 11, 16), datetime(2026, 11, 23))  # Mon 16 - Sun 22
+WEEK = (datetime(2026, 11, 16), datetime(2026, 11, 23))  # Mon 16 - Sun 22, in the term
+G1 = config.FACILITY_PROFILES["garage_1"]
 
 
 def test_synthetic_source_is_repeatable_for_the_same_seed() -> None:
@@ -132,33 +136,67 @@ def test_synthetic_source_covers_weekdays_every_10_minutes() -> None:
 def test_nfr12_synthetic_records_are_labeled_synthetic() -> None:
     records = SyntheticSource(42).fetch(*WEEK)
     assert {r.source for r in records} == {DataSource.SYNTHETIC}
-    assert {r.dataset_version for r in records} == {"synthetic-v1-seed42"}
+    assert {r.dataset_version for r in records} == {"synthetic-v2-schedule202608-seed42"}
 
 
-def test_class_change_frees_spaces_only_shortly_after_dismissal() -> None:
-    profile = config.FACILITY_PROFILES["garage_1"]
-    wednesday = date(2026, 11, 18)
-    assert dismissal_dip(profile, wednesday, time(10, 40)) == 0
-    assert dismissal_dip(profile, wednesday, time(10, 50)) == pytest.approx(profile.dismissal_release)
-    assert dismissal_dip(profile, wednesday, time(11, 20)) == 0
+def test_class_change_frees_spaces_only_shortly_after_it() -> None:
+    schedule = campus_schedule()
+    thursday = date(2026, 12, 3)  # 10:50 is the largest Thursday class change near Garage 1
+    opening = lambda at: class_change_opening(G1, schedule, Facility.GARAGE_1, thursday, at, 1.0)
+    assert opening(time(10, 40)) == 0
+    assert opening(time(10, 50)) > 0.05
+    assert opening(time(11, 20)) == 0
 
 
-def test_synthetic_garage_2_is_calibrated_to_hand_logged_readings() -> None:
-    """Each trustworthy Garage 2 reading is within 5% of capacity of the nearest synthetic one.
+def test_garages_are_fuller_early_in_the_semester() -> None:
+    """Attendance falls over the term (interview, and the 12/03 hand log)."""
+    schedule = campus_schedule()
+    assert semester_peak(G1, schedule, date(2026, 9, 3)) == G1.early_peak
+    assert semester_peak(G1, schedule, date(2026, 12, 3)) == pytest.approx(G1.late_peak)
+    assert semester_peak(G1, schedule, date(2026, 10, 15)) < G1.early_peak
 
-    Readings from a stuck counter (FR-13) are left out: frozen data can't calibrate anything.
-    """
+
+def test_busier_weekdays_have_more_class_demand() -> None:
+    """From the schedule: Tuesday is Garage 1's busiest day and Monday its lightest."""
+    loads = [weekday_load(campus_schedule(), Facility.GARAGE_1, d) for d in range(5)]
+    assert loads.index(max(loads)) == 1
+    assert loads.index(min(loads)) == 0
+
+
+def test_days_outside_the_semester_stay_at_base_level() -> None:
+    winter_break = SyntheticSource(42, (Facility.GARAGE_1,)).fetch(
+        datetime(2026, 12, 21), datetime(2026, 12, 22)
+    )
+    assert winter_break
+    assert all(r.occupied / r.capacity < G1.base_fill + 0.05 for r in winter_break)
+
+
+def trustworthy_readings(facility: Facility):
+    """Hand-logged readings for a garage, minus any from a stuck counter (FR-13)."""
     logged = HandLoggedCsvSource(REAL_HAND_LOG).fetch(*ALL_TIME)
     stuck = find_stuck_counters(logged)
-    real = [
+    return [
         r for r in logged
-        if r.facility is Facility.GARAGE_2
+        if r.facility is facility
         and not any(s.facility is r.facility and s.start <= r.timestamp <= s.end for s in stuck)
     ]
-    assert real, "no trustworthy Garage 2 readings in the hand log"
-    synthetic = SyntheticSource(42, (Facility.GARAGE_2,)).fetch(*days_covering(real))
-    tolerance = 0.05 * config.FACILITY_PROFILES["garage_2"].capacity
 
+
+@pytest.mark.parametrize("facility", list(Facility))
+def test_synthetic_data_is_calibrated_to_hand_logged_readings(facility: Facility) -> None:
+    """Every trustworthy real reading is within 5% of capacity of what the synthetic counter
+    showed at that moment (its latest reading at or before that time), and within 2.5% on
+    average. Frozen counters are left out: they can't calibrate anything.
+    """
+    real = trustworthy_readings(facility)
+    assert real, f"no trustworthy {facility.value} readings in the hand log"
+    synthetic = SyntheticSource(42, (facility,)).fetch(*days_covering(real))
+    capacity = config.FACILITY_PROFILES[facility.value].capacity
+
+    gaps = []
     for reading in real:
-        nearest = min(synthetic, key=lambda s: abs(s.timestamp - reading.timestamp))
-        assert abs(nearest.available - reading.available) <= tolerance, reading.timestamp
+        shown = max((s for s in synthetic if s.timestamp <= reading.timestamp),
+                    key=lambda s: s.timestamp)
+        gaps.append(abs(shown.available - reading.available))
+        assert gaps[-1] <= 0.05 * capacity, reading.timestamp
+    assert sum(gaps) / len(gaps) <= 0.025 * capacity

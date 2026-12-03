@@ -9,7 +9,7 @@ from __future__ import annotations
 
 import os
 from dataclasses import dataclass
-from datetime import time
+from datetime import date, time
 
 from dotenv import load_dotenv
 
@@ -23,6 +23,7 @@ HISTORY_WEEKS = 4                 # Matching weekdays used per forecast
 PARK_SEARCH_MINUTES = 10          # "Find a space within 10 minutes"
 TARGET_LIKELIHOOD = 0.8           # FR-06 default target
 USUAL_BUFFER_MINUTES = 30        # FR-06 fallback: the buffer commuters use today (interview)
+SWITCH_GAIN_MINUTES = 30         # FR-06: switch garages if another lets you leave this much later
 HIGH_CONFIDENCE = 0.8             # Confidence cutoffs
 MEDIUM_CONFIDENCE = 0.5
 TURNOVER_LOOKBACK_MINUTES = 15    # FR-05: dismissal must fall in this window
@@ -50,56 +51,64 @@ PEAK_END = time(14, 0)
 
 @dataclass(frozen=True)
 class FacilityProfile:
-    """Shape of a weekday occupancy curve, used by the synthetic generator.
+    """How full a garage gets, used by the synthetic generator.
 
-    Fractions are of capacity. Every value is an assumption, cited below,
-    to be re-tuned as more hand-logged mornings come in (A-2, A-4).
+    The class schedule decides *when* a garage fills and empties (class
+    change times, busier and lighter weekdays). These values decide *how
+    full*, and each one is cited to its source below.
     """
 
     capacity: int
-    early_fill: float        # fraction occupied at DAY_START
-    peak_fill: float         # demand at the late-morning plateau; above 1.0 means
-                             # more cars than spaces (the garage reads full and cars circle)
-    peak_reached: time       # when the plateau is reached
-    afternoon_fill: float    # fraction occupied at DAY_END
-    dismissal_release: float # fraction of capacity freed by a class change
-    noise: float             # random variation, fraction of capacity
+    base_fill: float      # share occupied before classes and on days without classes
+    early_peak: float     # midday demand in the first weeks of the semester;
+                          # above 1.0 means more cars than spaces (cars circle)
+    late_peak: float      # midday demand on LATE_ANCHOR, when attendance has dropped
+    early_full_by: time   # when the plateau is reached in the first weeks
+    late_full_by: time    # when the plateau is reached on LATE_ANCHOR
+    release: float        # share of capacity freed by the term's largest class change
+    noise: float          # random variation, share of capacity
 
 
 FACILITY_PROFILES = {
     # Capacity from the FAU Parking app ("662 of 1022 spots available").
-    # Peak demand is an assumption from the Adam Hamadeh interview: Garage 1
-    # is effectively full for 8am-2pm arrivals and spaces appear only as
-    # students leave class. 1.02 reproduces that: full from about 9:30, with
-    # short openings after each class change. No reliable app readings yet:
-    # its counter appeared stuck on 2026-11-18.
+    # early_peak and early_full_by: assumptions from the Adam Hamadeh
+    #   interview, not measured: in the first weeks Garage 1 is full for
+    #   8am-2pm arrivals and he arrives 15-30 minutes early to find a space.
+    #   1.08 means about 8% more cars than spaces on the busiest days.
+    # late_peak and late_full_by: fitted to the 13 hand-logged readings on
+    #   2026-12-03 (95-238 available, filling until about 12:40); the model
+    #   is within 14 cars of them on average (tests/test_sources.py).
     "garage_1": FacilityProfile(
-        capacity=1022, early_fill=0.35, peak_fill=1.02, peak_reached=time(9, 45),
-        afternoon_fill=0.70, dismissal_release=0.04, noise=0.01,
+        capacity=1022, base_fill=0.30, early_peak=1.08, late_peak=0.93,
+        early_full_by=time(9, 30), late_full_by=time(12, 0), release=0.06, noise=0.012,
     ),
-    # Capacity is FAU's published design capacity (1,030 across five levels);
-    # confirm the total the app shows, which may cover blue floors only.
-    # Fill is calibrated on the 2026-11-18 readings: 398 available at 10:23
-    # falling to 370 at 11:04 (about 62-64% occupied, filling slowly). That
-    # morning showed no clear dip after 10:50, so the dismissal release is small.
+    # Capacity is FAU's published design capacity (1,030 across five levels).
+    # late_peak and late_full_by: fitted to the 4 readings on 2026-11-18
+    #   (370-398 available; within 6 cars on average). The 2026-12-03 readings
+    #   are excluded because the counter was stuck at 705.
+    # early_peak and early_full_by: no evidence; assumed to change by the same
+    #   amounts as Garage 1 (1.08 / 0.93 for the level).
+    # base_fill is higher than Garage 1's because the top two floors are
+    #   resident parking, occupied all day.
     "garage_2": FacilityProfile(
-        capacity=1030, early_fill=0.25, peak_fill=0.65, peak_reached=time(11, 30),
-        afternoon_fill=0.45, dismissal_release=0.02, noise=0.008,
+        capacity=1030, base_fill=0.35, early_peak=0.80, late_peak=0.69,
+        early_full_by=time(9, 30), late_full_by=time(12, 0), release=0.04, noise=0.010,
     ),
 }
 
-# Class change times. PLACEHOLDER until the Registrar schedule is loaded
-# (Q-3, build step 2); replace with real dismissal times then.
-DISMISSAL_TIMES = {
-    "MWF": (time(8, 50), time(9, 50), time(10, 50), time(11, 50), time(12, 50), time(13, 50)),
-    "TR": (time(9, 20), time(10, 50), time(12, 20), time(13, 50)),
-}
-DISMISSAL_REFILL_MINUTES = 25  # how long a class-change dip takes to refill
-# Interview (A-1): most people leave by 4-5pm, so occupancy eases after 1pm.
-AFTERNOON_DECLINE_START = time(13, 0)
+# Attendance falls over the semester: the first EARLY_WEEKS are the peak
+# (interview), and demand declines steadily to late_peak by LATE_ANCHOR,
+# the day of the hand-logged Garage 1 readings.
+EARLY_WEEKS = 3
+LATE_ANCHOR = date(2026, 12, 3)
+
+DISMISSAL_REFILL_MINUTES = 25      # how long a class-change opening takes to refill
+AFTERNOON_DECLINE_START = time(13, 30)
+AFTERNOON_SHARE = 0.85             # share of the plateau still parked at DAY_END
+CLASS_CHANGE_MIN_SEATS = 300       # smaller class changes are not named in forecasts
 
 SYNTHETIC_INTERVAL_MINUTES = 10
-SYNTHETIC_GENERATOR_VERSION = "v1"
+SYNTHETIC_GENERATOR_VERSION = "v2-schedule202608"
 
 
 # --- Runtime settings --------------------------------------------------------

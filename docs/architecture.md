@@ -13,7 +13,7 @@ ParkWindow is a layered client-server application with a nightly Data Intelligen
 | C5 | Permit rule engine | `services/permits.py` | Filters facilities by permit color and time of day |
 | C6 | Explanation service | `services/explanation.py` | LLM phrasing, claim check, template fallback |
 | C7 | Feedback service | `services/feedback.py` | Stores one arrival outcome per recommendation |
-| C8 | Ingestion job | `pipeline/ingestion.py`, `pipeline/sources.py`, `pipeline/quality.py` | Loads occupancy through the adapter and the class schedule; rejects bad rows; flags stuck counters |
+| C8 | Ingestion job | `pipeline/ingestion.py`, `pipeline/sources.py`, `pipeline/quality.py`, `pipeline/schedule.py` | Loads occupancy through the adapter; turns the class schedule into demand by garage; rejects bad rows; flags stuck counters |
 | C9 | Forecast job | `pipeline/forecast.py` | Slot probabilities, confidence, turnover flags; saves a Draft model |
 | C10 | Accuracy monitor | `pipeline/accuracy.py` | Held-out accuracy; approval gate at 80%; restrict |
 | C11 | Database | `db.py` | SQLite storage and audit log |
@@ -29,7 +29,7 @@ All modules live under `src/parkwindow/`.
 | I-3 | `POST /v1/feedback` | Sync | `api/app.py` |
 | I-4 | `DELETE /v1/me` | Sync | `api/app.py` |
 | I-5 | `OccupancySource.fetch(start, end)` | Async, nightly | `pipeline/sources.py` |
-| I-6 | `ScheduleImporter.load(term)` | Async, once per term | `pipeline/ingestion.py` |
+| I-6 | `scripts/fetch_schedule.py --term`, then `CampusSchedule` | Once per term | `scripts/`, `pipeline/schedule.py` |
 | I-7 | `explain(payload)` | Sync, 5 s timeout | `services/explanation.py` |
 | I-8 | `POST /v1/models/{id}/approve` | Sync | `api/app.py` |
 

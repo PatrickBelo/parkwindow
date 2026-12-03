@@ -8,10 +8,10 @@ Status values: Planned · In progress · Implemented · Validated · Deferred
 | --- | --- | --- | --- | --- | --- |
 | FR-01 Schedule entry | Should | C1, C3 | `api/app.py`, `web/static/` | `test_fr01_*` | Implemented |
 | FR-02 Ingest occupancy | Must | C8, C11 | `pipeline/sources.py`, `pipeline/ingestion.py`, `db.py` | `test_fr02_*` | Implemented |
-| FR-03 Dismissal slots | Should | C8 | `config.DISMISSAL_TIMES` (placeholder) | `test_fr03_*` | Deferred (Q-3) |
+| FR-03 Dismissal slots | Should | C8 | `pipeline/schedule.py`, `data/schedule/` | `test_fr03_*` | Implemented |
 | FR-04 Slot forecasts | Must | C9 | `pipeline/forecast.py` | `test_fr04_*` | Implemented |
 | FR-05 Turnover flags | Must | C9 | `pipeline/forecast.py` | `test_fr05_*` | Implemented |
-| FR-06 Departure recommendation | Must | C4 | `services/recommendation.py` | `test_fr06_*` | Implemented |
+| FR-06 Departure recommendation | Must | C4 | `services/recommendation.py` | `test_fr06_*` | Implemented (switches garage when another lets you leave 30+ minutes later) |
 | FR-07 Permit filter | Must | C5 | `services/permits.py` | `test_fr07_*` | Implemented |
 | FR-08 Explanation claim check | Must | C6 | `services/explanation.py` | `test_fr08_*` | Planned |
 | FR-09 Stale and atypical warnings | Must | C4, C9 | `services/recommendation.py` | `test_fr09_*` | In progress (stale done) |
@@ -34,3 +34,5 @@ NFR-03 (readability) and NFR-10 (driver safety) are checked by UI review rather 
 FR-13 was added during build step 1 from field evidence: on 2026-11-18 the FAU Parking app showed Garage 1 frozen at 879 available for 41 minutes of the weekday peak.
 
 NFR-02 is measured as: on held-out days, the forecast's more likely outcome (space if probability is at least 0.5) matches whether at least 5 spaces were actually free within 10 minutes of the slot.
+
+FR-03 was deferred until FAU's class search was confirmed public (Q-3, resolved 2026-12-03). The schedule is downloaded once with `scripts/fetch_schedule.py`; buildings are matched to garages using the parking guidance on FAU's campus map.

@@ -4,9 +4,8 @@ Loads occupancy through an OccupancySource (I-5), keeps a record of every
 rejected row (FR-02), and flags stuck-counter runs so the forecast job skips
 them (FR-13).
 
-Scope note: loading the Registrar's class schedule (I-6, FR-03) is deferred
-while guest access is unconfirmed (Q-3). Class change times come from the
-placeholder list in config.DISMISSAL_TIMES instead.
+The class schedule (I-6, FR-03) is loaded separately by pipeline/schedule.py
+from the committed CSV downloaded with scripts/fetch_schedule.py.
 """
 
 from __future__ import annotations

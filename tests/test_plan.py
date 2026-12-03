@@ -14,10 +14,6 @@ def step(n: int) -> pytest.MarkDecorator:
     return pytest.mark.skip(reason=f"Build step {n}")
 
 
-@pytest.mark.skip(reason="Deferred: needs the Registrar class schedule (Q-3)")
-def test_fr03_dismissal_counts_match_hand_count_and_skip_online_sections() -> None: ...
-
-
 @step(6)
 def test_fr08_explanations_contain_no_unsupported_claims() -> None: ...
 

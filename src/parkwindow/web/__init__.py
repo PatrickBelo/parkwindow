@@ -1,4 +1,5 @@
-"""C1 Commuter web app and C2 Reviewer workbench (build steps 5 and 7).
+"""C1 Commuter web app: static pages in web/static/, served by the API layer.
 
-Static pages will live in web/static/ and be served by the API layer.
+The reviewer workbench (C2) is the score, approve, and restrict commands in
+pipeline/run.py rather than a web page.
 """

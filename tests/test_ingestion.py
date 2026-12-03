@@ -38,16 +38,30 @@ def test_ingesting_the_same_data_twice_does_not_duplicate_it(conn) -> None:
 
 
 def test_fr13_stuck_readings_are_flagged_for_that_source_only(loaded) -> None:
-    stuck = loaded.execute(
-        "SELECT facility, source, COUNT(*) AS n FROM occupancy WHERE stuck = 1 GROUP BY 1, 2"
-    ).fetchall()
-    assert [(r["facility"], r["source"], r["n"]) for r in stuck] == [("garage_1", "hand_logged", 4)]
+    """The frozen Garage 1 counter on 2026-11-18 is excluded; nothing else that morning is.
 
-    usable = db.load_occupancy(loaded)
+    Scoped to 11/18 so that new hand-logged days, stuck or not, don't break the test.
+    """
+    stuck_on_1118 = loaded.execute(
+        """SELECT facility, source, COUNT(*) AS n FROM occupancy
+           WHERE stuck = 1 AND timestamp LIKE '2026-11-18%' GROUP BY 1, 2"""
+    ).fetchall()
+    assert [(r["facility"], r["source"], r["n"]) for r in stuck_on_1118] == [
+        ("garage_1", "hand_logged", 4)
+    ]
+
+    synthetic_stuck = loaded.execute(
+        "SELECT COUNT(*) FROM occupancy WHERE stuck = 1 AND source = 'synthetic'"
+    ).fetchone()[0]
+    assert synthetic_stuck == 0  # same times, different source: untouched
+
+    usable_1118 = [r for r in db.load_occupancy(loaded) if r.timestamp.date().isoformat() == "2026-11-18"]
     assert not any(
-        r.facility is Facility.GARAGE_1 and r.source is DataSource.HAND_LOGGED for r in usable
+        r.facility is Facility.GARAGE_1 and r.source is DataSource.HAND_LOGGED for r in usable_1118
     )
-    assert len(db.load_occupancy(loaded, include_stuck=True)) == len(usable) + 4
+    assert any(
+        r.facility is Facility.GARAGE_2 and r.source is DataSource.HAND_LOGGED for r in usable_1118
+    )
 
 
 def test_ingestion_writes_to_the_audit_log(loaded) -> None:

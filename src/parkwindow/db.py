@@ -21,6 +21,8 @@ from parkwindow.models import (
     ModelStatus,
     ModelVersion,
     OccupancyRecord,
+    Recommendation,
+    ScheduleEntry,
 )
 
 SCHEMA = """
@@ -87,12 +89,6 @@ CREATE TABLE IF NOT EXISTS recommendations (
     created            TEXT NOT NULL
 );
 
-CREATE TABLE IF NOT EXISTS feedback (
-    recommendation_id  TEXT PRIMARY KEY REFERENCES recommendations(id),
-    outcome            TEXT NOT NULL,
-    submitted_at       TEXT NOT NULL
-);
-
 CREATE TABLE IF NOT EXISTS audit_log (
     id       INTEGER PRIMARY KEY AUTOINCREMENT,
     event    TEXT NOT NULL,
@@ -107,7 +103,9 @@ def connect(db_path: str | Path) -> sqlite3.Connection:
     """Open the database, creating its folder and tables if needed."""
     if str(db_path) != ":memory:":
         Path(db_path).parent.mkdir(parents=True, exist_ok=True)
-    conn = sqlite3.connect(db_path)
+    # The API opens one connection per request, but FastAPI may run the
+    # request's steps on different worker threads, so allow that.
+    conn = sqlite3.connect(db_path, check_same_thread=False)
     conn.row_factory = sqlite3.Row
     conn.execute("PRAGMA foreign_keys = ON")
     init_schema(conn)
@@ -234,6 +232,28 @@ def list_models(conn: sqlite3.Connection) -> list[ModelVersion]:
     return [_model_from_row(row) for row in rows]
 
 
+def model_dataset_versions(conn: sqlite3.Connection, model_id: str) -> set[str]:
+    row = conn.execute(
+        "SELECT dataset_version FROM model_versions WHERE id = ?", (model_id,)
+    ).fetchone()
+    return set(row["dataset_version"].split("+")) if row else set()
+
+
+def set_model_accuracy(conn: sqlite3.Connection, model_id: str, accuracy: float) -> None:
+    conn.execute("UPDATE model_versions SET accuracy = ? WHERE id = ?", (accuracy, model_id))
+    conn.commit()
+
+
+def set_model_status(conn: sqlite3.Connection, model_id: str, status: ModelStatus,
+                     reviewer: str | None, approved_at: datetime | None) -> None:
+    conn.execute(
+        "UPDATE model_versions SET status = ?, reviewer = ?, approved_at = ? WHERE id = ?",
+        (status.value, reviewer, approved_at.isoformat(timespec="seconds") if approved_at else None,
+         model_id),
+    )
+    conn.commit()
+
+
 def latest_validated_model(conn: sqlite3.Connection) -> ModelVersion | None:
     """The model commuters are served: the newest Validated version (NFR-07)."""
     row = conn.execute(
@@ -258,9 +278,91 @@ def load_forecasts(conn: sqlite3.Connection, model_id: str) -> list[Forecast]:
             turnover_flag=bool(row["turnover_flag"]),
             model_version=row["model_version"],
             dismissal_note=row["dismissal_note"],
+            samples=row["samples"],
         )
         for row in rows
     ]
+
+
+# --- Schedule entries and recommendations (NFR-05: anonymous device token only) ----
+
+
+def save_entry(conn: sqlite3.Connection, entry_id: str, entry: ScheduleEntry) -> None:
+    conn.execute(
+        """INSERT INTO schedule_entries
+           (id, device_token, weekday, start_time, building, preferred_facility,
+            drive_minutes, walk_minutes)
+           VALUES (?, ?, ?, ?, ?, ?, ?, ?)""",
+        (entry_id, entry.device_token, entry.weekday, entry.start_time.isoformat(timespec="minutes"),
+         entry.building, entry.preferred_facility.value, entry.drive_minutes, entry.walk_minutes),
+    )
+    conn.commit()
+
+
+def _entry_from_row(row: sqlite3.Row) -> ScheduleEntry:
+    return ScheduleEntry(
+        device_token=row["device_token"],
+        weekday=row["weekday"],
+        start_time=time.fromisoformat(row["start_time"]),
+        building=row["building"],
+        preferred_facility=Facility(row["preferred_facility"]),
+        drive_minutes=row["drive_minutes"],
+        walk_minutes=row["walk_minutes"],
+    )
+
+
+def get_entry(conn: sqlite3.Connection, entry_id: str, device_token: str) -> ScheduleEntry | None:
+    """An entry, only if it belongs to this device."""
+    row = conn.execute(
+        "SELECT * FROM schedule_entries WHERE id = ? AND device_token = ?",
+        (entry_id, device_token),
+    ).fetchone()
+    return _entry_from_row(row) if row else None
+
+
+def list_entries(conn: sqlite3.Connection, device_token: str) -> list[tuple[str, ScheduleEntry]]:
+    rows = conn.execute(
+        "SELECT * FROM schedule_entries WHERE device_token = ? ORDER BY weekday, start_time",
+        (device_token,),
+    ).fetchall()
+    return [(row["id"], _entry_from_row(row)) for row in rows]
+
+
+def delete_entry(conn: sqlite3.Connection, entry_id: str, device_token: str) -> bool:
+    if get_entry(conn, entry_id, device_token) is None:
+        return False
+    conn.execute("DELETE FROM recommendations WHERE entry_id = ?", (entry_id,))
+    conn.execute("DELETE FROM schedule_entries WHERE id = ?", (entry_id,))
+    conn.commit()
+    return True
+
+
+def delete_device_data(conn: sqlite3.Connection, device_token: str) -> int:
+    """Remove everything stored for a device (NFR-05). Returns entries deleted."""
+    ids = [entry_id for entry_id, _ in list_entries(conn, device_token)]
+    for entry_id in ids:
+        delete_entry(conn, entry_id, device_token)
+    return len(ids)
+
+
+def save_recommendation(conn: sqlite3.Connection, rec: Recommendation) -> None:
+    payload = {
+        "depart_by": rec.depart_by.isoformat(timespec="minutes"),
+        "arrive_by": rec.arrive_by.isoformat(timespec="minutes"),
+        "facility": rec.facility.value,
+        "backup_facility": rec.backup_facility.value if rec.backup_facility else None,
+        "probability": rec.probability,
+        "confidence": rec.confidence.value,
+        "explanation": rec.explanation,
+        "explanation_source": rec.explanation_source.value,
+        "model_version": rec.model_version,
+        "warnings": list(rec.warnings),
+    }
+    conn.execute(
+        "INSERT INTO recommendations (id, entry_id, payload, created) VALUES (?, ?, ?, ?)",
+        (rec.id, rec.entry_id, json.dumps(payload), datetime.now().isoformat(timespec="seconds")),
+    )
+    conn.commit()
 
 
 # --- Audit log ------------------------------------------------------------------------

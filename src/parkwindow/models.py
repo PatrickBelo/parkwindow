@@ -41,15 +41,7 @@ class ModelStatus(str, Enum):
 
 
 class ExplanationSource(str, Enum):
-    LLM = "llm"
     TEMPLATE = "template"
-
-
-class Outcome(str, Enum):
-    WITHIN_10_MIN = "within_10_min"
-    LATER = "later"
-    ELSEWHERE = "elsewhere"
-    DID_NOT_PARK = "did_not_park"
 
 
 @dataclass(frozen=True)
@@ -102,6 +94,7 @@ class Forecast:
     turnover_flag: bool
     model_version: str
     dismissal_note: str | None = None  # FR-05: names the dismissal behind a flag
+    samples: int | None = None         # days of history behind the probability
 
     def __post_init__(self) -> None:
         if not 0.0 <= self.probability <= 1.0:
@@ -136,6 +129,7 @@ class Recommendation:
     id: str
     entry_id: str
     depart_by: time
+    arrive_by: time
     facility: Facility
     backup_facility: Facility | None
     probability: float
@@ -144,13 +138,6 @@ class Recommendation:
     explanation_source: ExplanationSource
     model_version: str
     warnings: tuple[str, ...] = field(default_factory=tuple)
-
-
-@dataclass(frozen=True)
-class Feedback:
-    recommendation_id: str
-    outcome: Outcome
-    submitted_at: datetime
 
 
 @dataclass(frozen=True)

@@ -24,6 +24,8 @@ from collections import defaultdict
 from datetime import date, datetime, time, timedelta
 
 from parkwindow import config, db
+from parkwindow.pipeline.schedule import campus_schedule
+from parkwindow.text import clock
 from parkwindow.models import (
     Confidence,
     DataSource,
@@ -56,15 +58,17 @@ def classify(probability: float, samples: int, atypical: bool = False) -> Confid
     return Confidence.MEDIUM  # also the cap during atypical periods (FR-09)
 
 
-def dismissal_before(day_of_week: int, slot: time) -> time | None:
-    """The class change in the TURNOVER_LOOKBACK_MINUTES up to this slot, if any."""
-    pattern = "MWF" if day_of_week in (0, 2, 4) else "TR"
+def dismissal_before(facility: Facility, weekday: int, slot: time) -> time | None:
+    """The largest class change near this garage in the TURNOVER_LOOKBACK_MINUTES up to
+    this slot, if it freed at least CLASS_CHANGE_MIN_SEATS seats (FAU class schedule)."""
     slot_minutes = slot.hour * 60 + slot.minute
-    for dismissal in config.DISMISSAL_TIMES[pattern]:
-        since = slot_minutes - (dismissal.hour * 60 + dismissal.minute)
-        if 0 <= since <= config.TURNOVER_LOOKBACK_MINUTES:
-            return dismissal
-    return None
+    recent = [
+        change for change in campus_schedule().class_changes(facility, weekday)
+        if change.seats >= config.CLASS_CHANGE_MIN_SEATS
+        and 0 <= slot_minutes - (change.at.hour * 60 + change.at.minute)
+        <= config.TURNOVER_LOOKBACK_MINUTES
+    ]
+    return max(recent, key=lambda change: change.seats).at if recent else None
 
 
 def _window(readings: list[OccupancyRecord], day: date, slot: time) -> list[OccupancyRecord]:
@@ -110,7 +114,7 @@ def build_forecasts(
                 previous = mean_available.get(
                     (datetime.combine(date.min, slot) - timedelta(minutes=config.SLOT_MINUTES)).time()
                 )
-                dismissal = dismissal_before(weekday, slot)
+                dismissal = dismissal_before(facility, weekday, slot)
                 more_free = (
                     previous is not None
                     and mean_available[slot] is not None
@@ -128,7 +132,7 @@ def build_forecasts(
                         turnover_flag=flag,
                         model_version=model_id,
                         dismissal_note=(
-                            f"spaces open after the {dismissal:%H:%M} class change" if flag else None
+                            f"spaces open after the {clock(dismissal)} class change" if flag else None
                         ),
                     )
                 )

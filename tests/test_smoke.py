@@ -19,7 +19,6 @@ MODULES = [
     "parkwindow.services.permits",
     "parkwindow.services.recommendation",
     "parkwindow.services.explanation",
-    "parkwindow.services.feedback",
     "parkwindow.pipeline.sources",
     "parkwindow.pipeline.ingestion",
     "parkwindow.pipeline.forecast",
@@ -40,13 +39,12 @@ def test_health_endpoint_reports_ok() -> None:
 
 
 def test_settings_defaults(monkeypatch: pytest.MonkeyPatch) -> None:
-    for name in ("OCCUPANCY_SOURCE", "LLM_API_KEY", "SYNTHETIC_SEED"):
+    for name in ("OCCUPANCY_SOURCE", "SYNTHETIC_SEED"):
         monkeypatch.delenv(name, raising=False)
     monkeypatch.setattr("parkwindow.config.load_dotenv", lambda: None)
     settings = Settings.from_env()
     assert settings.occupancy_source == "synthetic"
     assert settings.synthetic_seed == 42
-    assert settings.llm_enabled is False  # no key -> template explanations
 
 
 def test_settings_reject_unknown_source(monkeypatch: pytest.MonkeyPatch) -> None:

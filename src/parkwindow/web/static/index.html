@@ -1,0 +1,81 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ParkWindow</title>
+<link rel="stylesheet" href="/static/style.css">
+</head>
+<body>
+<header class="top">
+  <h1>ParkWindow</h1>
+  <p class="tagline">Know when to leave, not just where it's full.</p>
+</header>
+
+<main>
+  <section aria-labelledby="classes-heading">
+    <h2 id="classes-heading">Your classes</h2>
+    <p id="status" class="status" role="status" aria-live="polite"></p>
+    <ul id="entries" class="entries"></ul>
+    <p id="empty" class="muted" hidden>Add a class below to get your first departure time.</p>
+  </section>
+
+  <section aria-labelledby="add-heading" class="card">
+    <h2 id="add-heading">Add a class</h2>
+    <form id="add-form" novalidate>
+      <div class="row">
+        <label>Day
+          <select name="weekday" required>
+            <option value="0">Monday</option>
+            <option value="1">Tuesday</option>
+            <option value="2">Wednesday</option>
+            <option value="3">Thursday</option>
+            <option value="4">Friday</option>
+          </select>
+        </label>
+        <label>Starts at
+          <input type="time" name="start_time" value="11:00" required>
+        </label>
+      </div>
+      <label>Building
+        <input type="text" name="building" maxlength="60" placeholder="e.g. Engineering East" required>
+      </label>
+      <label>Preferred garage
+        <select name="preferred_facility">
+          <option value="garage_1">Garage 1</option>
+          <option value="garage_2">Garage 2</option>
+        </select>
+      </label>
+      <div class="row">
+        <label>Drive (minutes)
+          <input type="number" name="drive_minutes" min="1" max="180" value="25" required>
+        </label>
+        <label>Walk (minutes)
+          <input type="number" name="walk_minutes" min="0" max="60" value="8" required>
+        </label>
+      </div>
+      <p id="form-error" class="error" role="alert" hidden></p>
+      <button type="submit">Add class</button>
+    </form>
+  </section>
+
+  <section class="privacy">
+    <p class="muted">ParkWindow stores only your class times, buildings, and garage choice, linked to an
+      anonymous ID on this device. No name, student ID, plate, or location.</p>
+    <button id="delete-me" class="link-button" type="button">Delete all my data</button>
+  </section>
+</main>
+
+<template id="entry-template">
+  <li class="entry card">
+    <div class="entry-head">
+      <h3 class="entry-label"></h3>
+      <button class="remove link-button" type="button">Remove</button>
+    </div>
+    <div class="rec" aria-live="polite"><p class="muted">Loading forecast…</p></div>
+  </li>
+</template>
+
+<script src="/static/app.js"></script>
+</body>
+</html>

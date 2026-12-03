@@ -1,0 +1,34 @@
+building,map_code,name,lat,lon,garage,fau_parking_guidance,map_id
+GS,GS-2,General Classroom South,26.3710596,-80.10287002,garage_1,Student parking is available in Parking Garage I.,b17c41e8-492f-5907-9ca4-a60b664d3270
+LY,LY-3,S. E. Wimberly Library,26.371778646084,-80.104030473163,garage_1,There are a few metered spaces in Lot 19. Additional parking is available in Parking Garage I.,e6e620e6-87b6-51d8-8d95-f700df239976
+CM,CM-22,Computer Center,26.372260497136,-80.104077590815,garage_1,It is easiest to park in Parking Garage I and walk east along the sidewalk adjacent to the College of Education.,41110383-e4a2-59b3-96d0-68b3eee6054f
+BU,BU-86,Phil Smith Hall (College of Business),26.37316589,-80.10474086,garage_1,Convenient parking is located in Parking Garage I or Lot 7.,fdca3051-2026-5d26-a214-54d68d1b2c72
+ED,ED-47,College of Education,26.373190347978,-80.105875392376,garage_1,"Convenient parking is in Parking Garage I or in Lots 6,7,8 and 9.",24511adb-7db1-5242-8edc-4c421d25b611
+SC,SC-1,Sanson Life Sciences,26.37239691,-80.10287941,garage_1,Parking is available in Parking Garage I as well as Lot 7.,f6cc14ac-e6ba-5fb7-8ba5-80ba630d3f39
+IS,IS-4,Instructional Services,26.3712146,-80.10368407,garage_1,There are a few metered parking spaces in Lot 19 but students can also park in Parking Garage I.,23f7963a-e12f-5bf0-abcf-c8b16c7da792
+EG,EG-36,Engineering West,26.37064747,-80.10452628,garage_1,Student parking is located in Parking Garage I and there are few metered parking spaces in Lot 19 and 20.,b23bbd8f-b819-5df6-a45f-84bb9f8a6ff4
+FL,FL-24,Fleming Hall,26.373070909676,-80.103912496928,garage_1,Convenient student parking can be found in Parking Garage I and Lot 7.,f8d6702f-4332-5d8f-97d3-15551488406d
+KH,KH-25,Barry Kaye Hall,26.373123024612,-80.10335573082,garage_1,Convenient parking for students is located in Parking Garage I or Lot 7.,61c48e7c-493c-595a-9639-b15ebf532aec
+DS,DS-87,DeSantis Pavilion,26.373474,-80.104444,garage_1,Convenient parking is available in Parking Garage I and Lots 6 and 7.,4255585c-213e-59b2-bad2-d95fa7541d0d
+LO,LO-31B,Live Oak Pavilion,26.370811411992,-80.105872160423,garage_1,The Live Oak Pavilion is located across from Parking Garage I.,f580e48b-bbe3-5de3-bb18-3d61a3796a3e
+FW,FW-23,Fleming West,26.373101025998,-80.1042761964,garage_1,Parking for students can be found in Parking Garage I and Lot 7.,c405e979-c47f-5330-b338-e0748f23651c
+AH,AH-52,Dorothy F. Schmidt Arts and Humanities,26.369690849595,-80.101260914138,garage_2,Convenient parking is in Parking Garage II or Lot 25.,a98d9e1a-90a7-530c-b082-76cd62c101da
+SO,SO-44,Social Science Building,26.37075321,-80.10154366,garage_2,The best parking is in Parking Garage II.,cf68d234-245e-552d-a14e-86dcc04d90d9
+AL,AL-9,College of Arts & Letters,26.369337373924,-80.101927544727,garage_2,Convenient parking is in Parking Garage II or Lot 25.,dba1d1a0-914c-543c-a54d-53c4c13f2bf9
+NU,NU-84,Christine E. Lynn College of Nursing,26.37086855,-80.10050297,garage_2,Student parking is available in Parking Garage II.,aafff798-1302-55d6-8f69-c90ef37e8233
+PA,PA-51,Dorothy F. Schmidt Performing Arts Center,26.368967070395,-80.10141836934,garage_2,Convenient parking is in Parking Garage II or Lot 25.,d98dd7d7-5609-5851-9291-e7da33709848
+VA,VA-53,Dorothy F. Schmidt Visual Arts Center,26.368994211678,-80.101121008453,garage_2,Convenient parking is in Parking Garage II or Lot 25.,c39129d7-2b61-5323-8381-00f7e7a6bea0
+EE,EE-96,Engineering East,26.37283186,-80.09838939,,"Nearby parking in Lots 1, 4, and 27.",595177fc-e11c-5dcb-8716-70d0f6dc36a3
+GN,GN-73,General Classroom North,26.3731767,-80.10239862,,Student parking can be found in Lots 5 and 7. Staff parking is available in Lots 4 and 6.,47344661-5dc5-5d0e-a834-8050d4bfb8f1
+UN,UN-31,Student Union,26.370306,-80.105967,,Convenient parking is located in front of the Student Union in Lot 16.,0c48ef5a-33ea-5516-afc2-069d52dcae2e
+BS,BS-12,Behavioral Sciences,26.373010944124,-80.102928750155,,Parking is in Lot 7 or 5.,1099b371-201d-5807-ba38-7b5beaef6caf
+SE,SE-43,Charles E. Schmidt College of Science,26.37326682,-80.10166705,,There is convenient parking in Lots 4 and 5.,02f055ef-3aca-5fa0-b9fe-cc5e88870f2e
+PS,PS-55,Physical Science Building,26.37281985,-80.10166168,,"Student parking is available on the east side, in Lots 4 and 5.",5fc9df7b-a231-50cd-b4d1-6a4b36d24ffc
+CU,CU-97,Culture and Society Building,26.368218412426,-80.101872143571,,Parking is in Lot 23 to the south of the building.,6198ef35-7f11-533d-a69f-9f0c93ed3345
+LL,LL-31C,Friedberg Lifelong Learning Center,26.370719316145,-80.107050899639,,Parking can be found in Lot 15.,2105043b-4b90-53d4-80c7-a84909e40cee
+CE,CE-31D,Continuing Education Hall,26.37059010449,-80.107042078287,,Parking is across the street in Lot 15.,ab3bc88f-1b13-56ab-bceb-7e7ac068a25f
+BC,BC-71,Charles E. Schmidt College of Medicine,26.37328123,-80.10039568,,Convenient parking is in Lots 2 and 4.,854d9c60-6082-5269-a5a8-25925ea605e3
+CR,CR-31E,Student Activities Center,26.369864187444,-80.106472279834,,Convenient parking is available in Lots 16 and 15.,5ca827b8-50a2-5257-b6cf-df8ab8ac85ca
+DP,DP-49,Gladys Davis Pavilion,26.372482056378,-80.107145841646,,Parking is conveniently located next to the building.,19d8eb73-9a16-5c6a-9947-02bcd623eaad
+TH,TH-112,Talon Hall,26.367598386993,-80.098142903553,,No parking guidance listed.,e3c77f0e-0acc-5085-9067-99b17f0b6786
+OD,OD-93,Office Depot Center for Executive Education,26.37339658,-80.10505199,,No parking guidance listed.,1174f3a3-ca65-5183-b877-848d356ac363

@@ -5,6 +5,8 @@ ParkWindow uses only synthetic, public, or explicitly authorized data (NFR-12). 
 | Folder | Contents | Committed? |
 | --- | --- | --- |
 | `hand_logged/` | Garage counts I recorded by hand from the public FAU Parking app | Yes |
+| `schedule/classes_202608.csv` | Fall 2026 class meetings from FAU's public class search (no instructor names) | Yes |
+| `schedule/buildings.csv` | Each building's code, location, and the garage FAU's campus map directs students to | Yes |
 | `generated/` | Synthetic data produced by the generator | No (recreated from the seed) |
 | `parkwindow.db` | Local SQLite database | No |
 
@@ -27,3 +29,14 @@ Guidelines:
 - **Never log while driving.** Record only when parked, walking, or at home (NFR-10).
 - Read the app manually. Do not automate requests to the FAU Parking app or its servers.
 - Note anything unusual (exams, events, holidays, weather) in `notes`; the forecast treats atypical periods with lower confidence.
+
+## Refreshing the class schedule
+
+The schedule changes each term. From the repository folder:
+
+```bash
+python scripts/fetch_schedule.py --list-terms
+python scripts/fetch_schedule.py --term 202701
+```
+
+Then point `DEFAULT_CLASSES` in `src/parkwindow/pipeline/schedule.py` at the new file. The script makes about a dozen requests, 1.5 seconds apart, and keeps only times, places, and enrollment counts.

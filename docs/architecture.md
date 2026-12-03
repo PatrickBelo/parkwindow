@@ -6,16 +6,16 @@ ParkWindow is a layered client-server application with a nightly Data Intelligen
 
 | ID | Component | Module | Responsibility |
 | --- | --- | --- | --- |
-| C1 | Commuter web app | `web/` | Schedule entry, recommendation view, feedback |
-| C2 | Reviewer workbench | `web/` | Accuracy report; approve or restrict model versions |
+| C1 | Commuter web app | `web/static/` | Schedule entry, recommendation view, data deletion |
+| C2 | Reviewer workbench | `pipeline/run.py` (command line) | Accuracy report; approve or restrict model versions |
 | C3 | API layer | `api/app.py` | Validates requests, checks device token or reviewer login, routes |
 | C4 | Recommendation service | `services/recommendation.py` | Arrival slot, depart-by time, backup facility, warnings |
 | C5 | Permit rule engine | `services/permits.py` | Filters facilities by permit color and time of day |
-| C6 | Explanation service | `services/explanation.py` | LLM phrasing, claim check, template fallback |
-| C7 | Feedback service | `services/feedback.py` | Stores one arrival outcome per recommendation |
-| C8 | Ingestion job | `pipeline/ingestion.py`, `pipeline/sources.py`, `pipeline/quality.py` | Loads occupancy through the adapter and the class schedule; rejects bad rows; flags stuck counters |
+| C6 | Explanation service | `services/explanation.py` | Template explanation built only from forecast values |
+| C7 | Feedback service | Not built | Arrival feedback (FR-11) was cut from the prototype |
+| C8 | Ingestion job | `pipeline/ingestion.py`, `pipeline/sources.py`, `pipeline/quality.py`, `pipeline/schedule.py` | Loads occupancy through the adapter; turns the class schedule into demand by garage; rejects bad rows; flags stuck counters |
 | C9 | Forecast job | `pipeline/forecast.py` | Slot probabilities, confidence, turnover flags; saves a Draft model |
-| C10 | Accuracy monitor | `pipeline/accuracy.py` | Weekly accuracy; restricts models below 80% |
+| C10 | Accuracy monitor | `pipeline/accuracy.py` | Held-out accuracy; approval gate at 80%; restrict |
 | C11 | Database | `db.py` | SQLite storage and audit log |
 
 All modules live under `src/parkwindow/`.
@@ -26,11 +26,11 @@ All modules live under `src/parkwindow/`.
 | --- | --- | --- | --- |
 | I-1 | `POST /v1/schedule-entries` | Sync | `api/app.py` |
 | I-2 | `GET /v1/recommendations/{entry}` | Sync | `api/app.py` |
-| I-3 | `POST /v1/feedback` | Sync | `api/app.py` |
+| I-3 | `POST /v1/feedback` | Not built | |
 | I-4 | `DELETE /v1/me` | Sync | `api/app.py` |
 | I-5 | `OccupancySource.fetch(start, end)` | Async, nightly | `pipeline/sources.py` |
-| I-6 | `ScheduleImporter.load(term)` | Async, once per term | `pipeline/ingestion.py` |
-| I-7 | `explain(payload)` | Sync, 5 s timeout | `services/explanation.py` |
+| I-6 | `scripts/fetch_schedule.py --term`, then `CampusSchedule` | Once per term | `scripts/`, `pipeline/schedule.py` |
+| I-7 | `explain(data)` | Sync, in process | `services/explanation.py` |
 | I-8 | `POST /v1/models/{id}/approve` | Sync | `api/app.py` |
 
 ## Rules of the road
@@ -38,7 +38,7 @@ All modules live under `src/parkwindow/`.
 - The API layer never touches the database directly; it calls services, and services call `db.py`.
 - The recommendation service reads only **Validated** model versions.
 - The permit filter runs before any recommendation is built.
-- The LLM receives forecast values only, never schedule entries or tokens.
+- Explanations use only forecast values, never schedule entries or tokens.
 - Swapping data sources means writing a new `OccupancySource`; nothing downstream changes.
 
 ## Forecasting rules

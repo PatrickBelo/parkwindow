@@ -2,9 +2,12 @@
 
 **Know when to leave, not just where it's full.** ParkWindow forecasts when blue-permit parking spaces are likely to open in FAU Boca Raton's Garages 1 and 2, then recommends a departure time *before* a commuter leaves home.
 
-> **Status: under construction.** The data pipeline works end to end: ingest readings, flag bad data, forecast, and save a Draft model for review. The recommendation service and web app are next. See [Build progress](#build-progress).
+> **Working prototype.** Forecasts are driven by FAU's real Fall 2026 class schedule and calibrated against hand-logged garage counts. See [What was built](#what-was-built).
 
 Built for CEN 4010 (Principles of Software Engineering) at Florida Atlantic University, Fall 2026.
+
+- **Solution Design Report:** *[link to the PDF]*
+- **Recorded demo:** *[link to the video]*
 
 ---
 
@@ -14,7 +17,7 @@ Commuter students with blue permits routinely leave home 15–30 minutes early j
 
 ParkWindow turns that signal into a forecast. It combines garage occupancy counts with class dismissal times to estimate, for each 10-minute arrival slot, the chance of finding a space within 10 minutes, then works backward to a recommended departure time.
 
-ParkWindow is a **proof of concept**. FAU Parking and Transportation Services has not provided official occupancy data, so the prototype runs on synthetic data calibrated with hand-logged counts. Using it with real commuters would require an operator to supply counter data through the occupancy adapter.
+ParkWindow is a **proof of concept**. FAU Parking and Transportation Services has not provided official occupancy data, so the prototype runs on synthetic data shaped by FAU's real Fall 2026 class schedule and calibrated with hand-logged garage counts. Using it with real commuters would require an operator to supply counter data through the occupancy adapter.
 
 ## Architecture
 
@@ -48,7 +51,6 @@ More detail: [docs/architecture.md](docs/architecture.md) · [docs/traceability.
 
 - Python 3.11 or newer
 - Git
-- An LLM API key is **not** needed until the explanation service (build step 6); without one, ParkWindow uses template explanations.
 
 ## Setup
 
@@ -57,7 +59,7 @@ Clone the repository and create a virtual environment.
 **Windows (PowerShell)**
 
 ```powershell
-git clone https://github.com/<your-username>/parkwindow.git
+git clone https://github.com/PatrickBelo/parkwindow.git
 cd parkwindow
 python -m venv .venv
 .venv\Scripts\Activate.ps1
@@ -68,7 +70,7 @@ copy .env.example .env
 **macOS / Linux**
 
 ```bash
-git clone https://github.com/<your-username>/parkwindow.git
+git clone https://github.com/PatrickBelo/parkwindow.git
 cd parkwindow
 python3 -m venv .venv
 source .venv/bin/activate
@@ -80,7 +82,7 @@ If PowerShell blocks the activation script, run `Set-ExecutionPolicy -Scope Curr
 
 ## Configuration
 
-Settings are read from environment variables or a local `.env` file. `.env` is ignored by Git; never commit it.
+Everything works with the defaults below. To change one, copy `.env.example` to `.env` and edit it; `.env` is ignored by Git.
 
 | Variable | Default | Purpose |
 | --- | --- | --- |
@@ -88,44 +90,70 @@ Settings are read from environment variables or a local `.env` file. `.env` is i
 | `OCCUPANCY_SOURCE` | `synthetic` | `synthetic` or `hand_logged` |
 | `HAND_LOG_PATH` | `data/hand_logged/hand_log.csv` | Hand-logged counts, when used |
 | `SYNTHETIC_SEED` | `42` | Seed for repeatable synthetic data |
-| `LLM_API_KEY` | *(empty)* | Explanation service; blank means template text only |
-| `LLM_MODEL` | *(empty)* | Model name for the explanation service |
-| `REVIEWER_PASSWORD` | *(empty)* | Reviewer workbench login |
 
-## Run
+## Run the demo
 
-### Build a forecast
+The demo replays the Fall 2026 semester twice: once from early September, when garages are fullest, and once from late November. Run these from the repository folder with the virtual environment active.
 
-The pipeline loads readings into a local SQLite database (`data/parkwindow.db`), then builds a forecast from them. These dates give 6 weeks of synthetic history:
+### 1. Load the data
 
 ```bash
-python -m parkwindow.pipeline.run ingest --source synthetic --start 2026-10-26 --end 2026-12-04
+python -m parkwindow.pipeline.run ingest --source synthetic
 python -m parkwindow.pipeline.run ingest --source hand_logged
-python -m parkwindow.pipeline.run forecast --as-of 2026-11-20
-python -m parkwindow.pipeline.run models
 ```
 
-Expected output includes `Stuck counter: garage_1 at 879 available ... (4 readings excluded)` from the hand log, and a new model listed as `draft`. Drafts are never shown to commuters until a reviewer approves them.
+The first command generates the whole Fall 2026 term from FAU's real class schedule. The second loads my hand-logged readings and reports two stuck counters: Garage 1 frozen at 879 on 11/18, and Garage 2 frozen at 705 on 12/03. Both are excluded from every forecast.
 
-Delete `data/parkwindow.db` to start over.
-
-### Start the API server
+### 2. Early semester: build, score, and approve a forecast
 
 ```bash
-uvicorn parkwindow.api.app:app --reload
+python -m parkwindow.pipeline.run forecast --as-of 2026-09-18
+python -m parkwindow.pipeline.run score --model m001
+python -m parkwindow.pipeline.run approve --model m001 --reviewer "Your Name"
 ```
 
-Then open <http://127.0.0.1:8000/health> (status check) or <http://127.0.0.1:8000/docs> (interactive API docs).
+`forecast` trains model `m001` on the four weeks before September 18 and saves it as a **draft**, which commuters never see. `score` tests it on the following week, which it never saw (about 91% for Garage 1). `approve` is refused below 80%.
 
-### Check the hand log
-
-Look for rejected rows and stuck counters without touching the database:
+### 3. Open the web app
 
 ```bash
-python -m parkwindow.pipeline.quality
+uvicorn parkwindow.api.app:app
 ```
 
-More pipeline commands and the web app will be added here as build steps are completed.
+Open <http://127.0.0.1:8000> and add these classes (Garage 1 preferred, 25-minute drive, 8-minute walk):
+
+| Class | Recommendation | Why |
+| --- | --- | --- |
+| Thursday 11:00 AM | Garage 2 by 10:40 AM, leave by 10:15 | Garage 1 fills by 9:30 on busy days; Garage 2 lets you leave 1 hour 40 minutes later |
+| Wednesday 12:40 PM | Garage 1 by 12:20 PM, leave by 11:55 | Spaces open after the 12:20 class change (from FAU's class schedule) |
+| Monday 11:00 AM | Garage 1 by 10:40 AM | Mondays have far fewer classes, so Garage 1 has room |
+| Monday 6:30 AM | No recommendation, with the reason | Forecasts cover 7:00 AM to 3:00 PM arrivals |
+
+Recommendations also warn that the forecast's data is weeks old, because the demo replays a past semester.
+
+### 4. Late semester: approve a newer forecast
+
+Stop the server, then:
+
+```bash
+python -m parkwindow.pipeline.run forecast --as-of 2026-11-27
+python -m parkwindow.pipeline.run score --model m002
+python -m parkwindow.pipeline.run approve --model m002 --reviewer "Your Name"
+uvicorn parkwindow.api.app:app
+```
+
+Reload the page. Thursday 11:00 AM now says **Garage 1 by 10:40 AM**: attendance has dropped, matching my 12/03 readings, when Garage 1 never fell below 95 open spaces.
+
+`python -m parkwindow.pipeline.run models` lists every model and its status. Delete `data/parkwindow.db` to start over.
+
+### Other commands
+
+```bash
+python -m parkwindow.pipeline.quality          # check the hand log for bad rows and stuck counters
+python -m parkwindow.pipeline.run --help       # all pipeline and reviewer commands
+```
+
+API documentation is at <http://127.0.0.1:8000/docs> while the server runs.
 
 ## Test
 
@@ -133,37 +161,53 @@ More pipeline commands and the web app will be added here as build steps are com
 pytest
 ```
 
-Tests are named after the validation questions in the Solution Design Report. Tests for features not built yet are marked **skipped** with the build step that will enable them, so the test run doubles as a progress report.
+126 tests, each named after the requirement and validation question it checks (for example, `test_fr07_never_recommends_disallowed_facility`). GitHub Actions runs them on every push. [docs/traceability.md](docs/traceability.md) maps every requirement to its code and tests.
 
 ## Data
 
-ParkWindow uses only synthetic, public, or explicitly authorized data (NFR-12).
+Every number in ParkWindow traces to one of four sources. Only public, synthetic, or my own observed data is used (NFR-12).
 
-- **Synthetic occupancy data** is generated from a fixed seed and labeled `source=synthetic`. Its curve for each garage is set in `config.FACILITY_PROFILES`, calibrated against hand-logged readings; each assumption is cited there.
-- **Hand-logged counts** are my own observations of Garage 1 and 2 availability, read manually from the public FAU Parking app and labeled `source=hand_logged`. See [data/README.md](data/README.md) for the logging template.
-- **Stuck counters are flagged.** On 2026-11-18 the app showed Garage 1 frozen at 879 available for 41 minutes of the weekday peak. Runs like that are detected and flagged before forecasting (FR-13).
-- **No personal data** is collected or stored: no names, student IDs, license plates, or locations. Commuters are identified only by an anonymous device token.
+| Source | What it provides | File |
+| --- | --- | --- |
+| FAU public class search, Fall 2026 | When and where 2,272 in-person classes meet, and their enrollment: class change times, busier and lighter weekdays | `data/schedule/classes_202608.csv` (from `scripts/fetch_schedule.py`) |
+| FAU campus map | Which garage FAU tells students to use for each building (13 buildings for Garage 1, 6 for Garage 2) | `data/schedule/buildings.csv` |
+| My hand log from the FAU Parking app | Real garage counts on 2026-11-18 and 2026-12-03, used to calibrate how full each garage gets late in the term | `data/hand_logged/hand_log.csv` |
+| Interview with commuter Adam Hamadeh | How full Garage 1 gets in the first weeks of the term (not measured; stated as an assumption) | `src/parkwindow/config.py` |
 
-## Build progress
+The synthetic generator combines them: the schedule decides when garages fill and empty, the hand log and interview decide how full. It is within 14 cars on average of the 13 trustworthy Garage 1 readings and 6 cars of the 4 Garage 2 readings (`tests/test_sources.py`).
 
-Build order follows Section 8.1 of the Solution Design Report.
+**Stuck counters are excluded.** The FAU Parking app's counters froze twice during logging: Garage 1 at 879 for 41 minutes on 11/18, and Garage 2 at 705 for nearly 3 hours on 12/03. ParkWindow detects runs like these and never uses them (FR-13).
 
-- [x] Repository skeleton, data models, configuration, health-check API, CI
-- [x] 1. Hand-logged counts, synthetic data generator, occupancy adapter, stuck-counter check (FR-13)
-- [x] 2. Database schema and ingestion job (FR-02; FR-03 deferred, see limitations)
-- [x] 3. Forecast job with Draft model versions (FR-04, FR-05, FR-13)
-- [ ] 4. Permit rule engine and recommendation service (FR-06, FR-07, NFR-01)
-- [ ] 5. Commuter web app (FR-01, FR-10, NFR-03)
-- [ ] 6. Explanation service with claim check (FR-08, NFR-08)
-- [ ] 7. Feedback, accuracy monitor, reviewer workbench (FR-11, FR-12, NFR-07)
-- [ ] 8. Hardening: warnings, data deletion, audit log (FR-09, NFR-04, NFR-05)
+**No personal data** is collected or stored: no names, student IDs, license plates, or locations. Commuters are identified only by an anonymous device token. The schedule download keeps no instructor names.
+
+## What was built
+
+| Requirement | Status |
+| --- | --- |
+| Ingest garage counts; reject bad rows; exclude stuck counters (FR-02, FR-13) | Built |
+| Turn FAU's class schedule into demand by garage (FR-03) | Built |
+| Forecast each 10-minute arrival slot; flag openings after class changes (FR-04, FR-05) | Built |
+| Score on unseen days; approve only at 80%+; only approved forecasts reach commuters (NFR-02, NFR-07) | Built |
+| Departure time, backup garage, permit rules, garage switch, usual-buffer fallback (FR-06, FR-07) | Built |
+| Plain-language explanation built from forecast values only (FR-08) | Built, as templates |
+| Stale-data and early-semester warnings (FR-09) | Built |
+| Web app: add classes, see recommendations, delete all data (FR-01, FR-10, NFR-05) | Built |
+| Arrival feedback after parking (FR-11) | Not built |
+| AI-written explanations (LLM) | Not built, by decision: templates already say everything a commuter needs, with no risk of invented numbers |
+| Reviewer web page | Replaced by the `score`, `approve`, and `restrict` commands |
+| Public deployment | Replaced by local run instructions and a recorded demo |
 
 ## Known limitations
 
-- Occupancy data is synthetic, calibrated only by a few days of hand-logged counts, so real-world forecast accuracy is unproven.
-- The FAU Parking app's Garage 1 counter appeared stuck during testing, so Garage 1's synthetic curve rests on interview evidence rather than readings.
-- Class change times are placeholders in `config.DISMISSAL_TIMES`. Loading the Registrar's schedule and counting seats per class change (FR-03) is deferred until guest access is confirmed (Q-3).
+- Forecasts are built on synthetic data. Its timing comes from the real class schedule, but its levels rest on two days of hand-logged counts and one interview, so real-world accuracy is unproven.
+- Early-semester crowding comes from the interview, not from readings: no counts were logged in the first weeks of the term.
+- Garage 2 is calibrated on only 4 readings from one morning; its 12/03 readings came from a stuck counter.
+- Students in buildings FAU directs to surface lots are not counted toward either garage, even though some park in a garage anyway.
+- The walk time a commuter enters is used for both garages, even though the walk differs by garage.
 - Only Garages 1 and 2 are covered; surface lots without counters are out of scope.
+- Garage 2's count may include its resident (green) floors, which would overstate space for blue permits. Its 100% accuracy reflects a garage that rarely fills, so Garage 1's score is the meaningful one.
+- The reviewer workbench is a command-line step (`score`, `approve`, `restrict`) rather than a web page.
+- A counter frozen at exactly 0 available looks the same as a full garage, so it is not flagged as stuck.
 - Forecasts are advisory. ParkWindow never reserves spaces or overrides Parking Services signage or permit rules.
 
 ## AI assistance

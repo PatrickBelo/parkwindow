@@ -1,14 +1,12 @@
-"""C6 Explanation service (interface I-7).
+"""C6 Explanation service (FR-08).
 
 Every recommendation gets a short plain-language explanation built only from
-forecast values (FR-08). This module currently provides the template
-explanation, which is also the fallback when the LLM is unavailable.
+the forecast values behind it, so it can never state a time, number, or
+garage the forecast does not support.
 
-Build step 6 adds the LLM path:
-- Send only forecast and recommendation values to the LLM (NFR-08).
-- Check that every time, number, and facility in the reply appears in that
-  input; on any miss, timeout, or missing API key, use the template.
-- Log every fallback to the audit log.
+Scope decision: the prototype uses template sentences only. A generative
+model would only reword them, at the cost of more code, a network
+dependency, and a claim check to keep it from inventing numbers.
 """
 
 from __future__ import annotations
@@ -51,5 +49,5 @@ def template_explanation(data: ExplanationInput) -> str:
 
 
 def explain(data: ExplanationInput) -> tuple[str, ExplanationSource]:
-    """Template only until build step 6 adds the LLM path."""
+    """The explanation and where it came from (always a template in this prototype)."""
     return template_explanation(data), ExplanationSource.TEMPLATE

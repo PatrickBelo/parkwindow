@@ -89,12 +89,6 @@ CREATE TABLE IF NOT EXISTS recommendations (
     created            TEXT NOT NULL
 );
 
-CREATE TABLE IF NOT EXISTS feedback (
-    recommendation_id  TEXT PRIMARY KEY REFERENCES recommendations(id),
-    outcome            TEXT NOT NULL,
-    submitted_at       TEXT NOT NULL
-);
-
 CREATE TABLE IF NOT EXISTS audit_log (
     id       INTEGER PRIMARY KEY AUTOINCREMENT,
     event    TEXT NOT NULL,
@@ -337,9 +331,6 @@ def list_entries(conn: sqlite3.Connection, device_token: str) -> list[tuple[str,
 def delete_entry(conn: sqlite3.Connection, entry_id: str, device_token: str) -> bool:
     if get_entry(conn, entry_id, device_token) is None:
         return False
-    conn.execute(
-        "DELETE FROM feedback WHERE recommendation_id IN "
-        "(SELECT id FROM recommendations WHERE entry_id = ?)", (entry_id,))
     conn.execute("DELETE FROM recommendations WHERE entry_id = ?", (entry_id,))
     conn.execute("DELETE FROM schedule_entries WHERE id = ?", (entry_id,))
     conn.commit()

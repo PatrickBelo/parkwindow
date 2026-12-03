@@ -12,7 +12,6 @@ Endpoints (Section 7.4):
 - I-1  DELETE /v1/schedule-entries/{id}    remove one class
 - I-2  GET    /v1/recommendations/{entry}  when to leave, and where to park
 - I-4  DELETE /v1/me                       delete everything for this device
-Planned: I-3 POST /v1/feedback (build step 7).
 """
 
 from __future__ import annotations

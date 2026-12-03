@@ -2,11 +2,12 @@
 
 from __future__ import annotations
 
+import re
 from datetime import date, datetime, time
 
 import pytest
 
-from parkwindow import db
+from parkwindow import config, db
 from parkwindow.models import (
     Confidence,
     Facility,
@@ -19,6 +20,8 @@ from parkwindow.models import (
 from parkwindow.pipeline.accuracy import approve_model, score_model
 from parkwindow.pipeline.forecast import forecast_slots, run_forecast
 from parkwindow.pipeline.ingestion import run_ingestion
+from parkwindow.pipeline.schedule import campus_schedule
+from parkwindow.text import clock
 from parkwindow.pipeline.sources import SyntheticSource
 from parkwindow.services.recommendation import (
     NoValidatedModel,
@@ -148,3 +151,32 @@ def test_late_semester_garage_1_works_up_to_the_last_minute(approved) -> None:
     rec = ask(approved, entry(weekday=3, start=time(11, 0)))
     assert (rec.facility, rec.arrive_by, rec.depart_by) == (Facility.GARAGE_1, time(10, 40), time(10, 15))
     assert all("lets you leave" not in w for w in rec.warnings)  # no reason to switch
+
+
+def test_fr08_explanations_contain_no_unsupported_claims(early_semester) -> None:
+    """Every time and percentage in an explanation comes from the recommendation itself."""
+    for weekday, start in [(0, time(11, 0)), (2, time(12, 40)), (3, time(11, 0)), (3, time(14, 30))]:
+        e = entry(weekday=weekday, start=start)
+        entry_id = f"e{weekday}-{start:%H%M}"
+        db.save_entry(early_semester, entry_id, e)
+        rec = recommend(early_semester, e, entry_id, today=TODAY)
+        allowed_times = {clock(rec.arrive_by)}
+        allowed_times |= {
+            clock(c.at) for c in campus_schedule().class_changes(rec.facility, weekday)
+        }
+        for stated in re.findall(r"\d{1,2}:\d{2} [AP]M", rec.explanation):
+            assert stated in allowed_times, (stated, rec.explanation)
+        for percent in re.findall(r"(\d+)%", rec.explanation):
+            assert int(percent) == round(rec.probability * 100), rec.explanation
+        assert rec.explanation.count(". ") + 1 <= config.MAX_EXPLANATION_SENTENCES
+
+
+def test_fr09_first_weeks_of_the_semester_add_a_warning_and_cap_confidence(conn) -> None:
+    install_model(conn, lambda f, d, s: 1.0)
+    db.save_entry(conn, "e1", entry())
+    first_week = recommend(conn, entry(), "e1", today=date(2026, 8, 26))
+    later = recommend(conn, entry(), "e1", today=date(2026, 11, 25))
+
+    assert any("first weeks of the semester" in w for w in first_week.warnings)
+    assert first_week.confidence is Confidence.MEDIUM
+    assert later.confidence is Confidence.HIGH

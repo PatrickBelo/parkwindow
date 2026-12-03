@@ -30,7 +30,6 @@ TURNOVER_LOOKBACK_MINUTES = 15    # FR-05: dismissal must fall in this window
 APPROVAL_THRESHOLD = 0.8          # NFR-02, NFR-07: minimum accuracy to approve
 STALE_AFTER_DAYS = 7              # FR-09: data older than this triggers a warning
 ATYPICAL_SEMESTER_WEEKS = 2       # FR-09: first weeks of a semester are atypical
-LLM_TIMEOUT_SECONDS = 5           # I-7
 MAX_EXPLANATION_SENTENCES = 2     # FR-08
 
 # Permit rules (FR-07)
@@ -120,14 +119,7 @@ class Settings:
     occupancy_source: str
     hand_log_path: str
     synthetic_seed: int
-    llm_api_key: str
-    llm_model: str
-    reviewer_password: str
 
-    @property
-    def llm_enabled(self) -> bool:
-        """Without an API key, explanations fall back to templates."""
-        return bool(self.llm_api_key)
 
     @classmethod
     def from_env(cls) -> "Settings":
@@ -140,7 +132,4 @@ class Settings:
             occupancy_source=source,
             hand_log_path=os.getenv("HAND_LOG_PATH", "data/hand_logged/hand_log.csv"),
             synthetic_seed=int(os.getenv("SYNTHETIC_SEED", "42")),
-            llm_api_key=os.getenv("LLM_API_KEY", ""),
-            llm_model=os.getenv("LLM_MODEL", ""),
-            reviewer_password=os.getenv("REVIEWER_PASSWORD", ""),
         )

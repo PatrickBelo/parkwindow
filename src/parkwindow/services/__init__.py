@@ -1,1 +1,1 @@
-"""Application services: recommendation, permit rules, explanation, feedback."""
+"""Application services: recommendation, permit rules, explanation."""

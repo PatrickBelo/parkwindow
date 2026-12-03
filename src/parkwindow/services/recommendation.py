@@ -10,7 +10,8 @@ Section 7.5, rule 5:
   never meets the target or when another lets them leave at least
   SWITCH_GAIN_MINUTES later. If none meets it, return a Low-confidence
   result with the commuter's usual buffer instead of guessing.
-- Warn when the forecast's data is stale (FR-09).
+- Warn when the forecast's data is stale, and during the first weeks of the
+  semester, when confidence is capped at Medium (FR-09).
 """
 
 from __future__ import annotations
@@ -29,6 +30,7 @@ from parkwindow.models import (
     ScheduleEntry,
 )
 from parkwindow.pipeline.forecast import forecast_slots
+from parkwindow.pipeline.schedule import campus_schedule
 from parkwindow.services.explanation import ExplanationInput, explain
 from parkwindow.text import clock, facility_name
 from parkwindow.services.permits import allowed_facilities
@@ -144,9 +146,19 @@ def recommend(
             f"so this uses a {config.USUAL_BUFFER_MINUTES}-minute buffer."
         )
 
-    age = ((today or date.today()) - model.data_end).days
+    today = today or date.today()
+    age = (today - model.data_end).days
     if age > config.STALE_AFTER_DAYS:
         warnings.append(f"This forecast is based on data that is {age} days old.")
+
+    term_start = campus_schedule().term_start
+    if term_start <= today < term_start + timedelta(weeks=config.ATYPICAL_SEMESTER_WEEKS):
+        warnings.append(
+            "It is the first weeks of the semester, when garages are busiest and "
+            "least predictable. Leave extra time."
+        )
+        if confidence is Confidence.HIGH:
+            confidence = Confidence.MEDIUM
 
     explanation, source = explain(
         ExplanationInput(

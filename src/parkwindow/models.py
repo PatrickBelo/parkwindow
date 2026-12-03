@@ -41,15 +41,7 @@ class ModelStatus(str, Enum):
 
 
 class ExplanationSource(str, Enum):
-    LLM = "llm"
     TEMPLATE = "template"
-
-
-class Outcome(str, Enum):
-    WITHIN_10_MIN = "within_10_min"
-    LATER = "later"
-    ELSEWHERE = "elsewhere"
-    DID_NOT_PARK = "did_not_park"
 
 
 @dataclass(frozen=True)
@@ -146,13 +138,6 @@ class Recommendation:
     explanation_source: ExplanationSource
     model_version: str
     warnings: tuple[str, ...] = field(default_factory=tuple)
-
-
-@dataclass(frozen=True)
-class Feedback:
-    recommendation_id: str
-    outcome: Outcome
-    submitted_at: datetime
 
 
 @dataclass(frozen=True)

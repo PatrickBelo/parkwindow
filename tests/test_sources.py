@@ -9,6 +9,7 @@ import pytest
 
 from parkwindow import config
 from parkwindow.models import DataSource, Facility
+from parkwindow.pipeline.quality import find_stuck_counters
 from parkwindow.pipeline.sources import (
     HandLoggedCsvSource,
     SyntheticSource,
@@ -143,12 +144,18 @@ def test_class_change_frees_spaces_only_shortly_after_dismissal() -> None:
 
 
 def test_synthetic_garage_2_is_calibrated_to_hand_logged_readings() -> None:
-    """Each real Garage 2 reading is within 5% of capacity of the nearest synthetic one."""
+    """Each trustworthy Garage 2 reading is within 5% of capacity of the nearest synthetic one.
+
+    Readings from a stuck counter (FR-13) are left out: frozen data can't calibrate anything.
+    """
+    logged = HandLoggedCsvSource(REAL_HAND_LOG).fetch(*ALL_TIME)
+    stuck = find_stuck_counters(logged)
     real = [
-        r for r in HandLoggedCsvSource(REAL_HAND_LOG).fetch(*ALL_TIME)
+        r for r in logged
         if r.facility is Facility.GARAGE_2
+        and not any(s.facility is r.facility and s.start <= r.timestamp <= s.end for s in stuck)
     ]
-    assert real, "no Garage 2 readings in the hand log"
+    assert real, "no trustworthy Garage 2 readings in the hand log"
     synthetic = SyntheticSource(42, (Facility.GARAGE_2,)).fetch(*days_covering(real))
     tolerance = 0.05 * config.FACILITY_PROFILES["garage_2"].capacity
 

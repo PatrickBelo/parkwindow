@@ -1,6 +1,6 @@
 # Architecture
 
-ParkWindow is a layered client-server application with a nightly Data Intelligence pipeline. This page maps the design in the Solution Design Report (Sections 6–7) onto the code.
+ParkWindow is a layered client-server application with a nightly Data Intelligence pipeline. This page maps the design in the Solution Design Report (Solution Architecture and Solution design) onto the code.
 
 ## Layers and components
 
@@ -8,7 +8,7 @@ ParkWindow is a layered client-server application with a nightly Data Intelligen
 | --- | --- | --- | --- |
 | C1 | Commuter web app | `web/static/` | Schedule entry, recommendation view, data deletion |
 | C2 | Reviewer workbench | `pipeline/run.py` (command line) | Accuracy report; approve or restrict model versions |
-| C3 | API layer | `api/app.py` | Validates requests, checks device token or reviewer login, routes |
+| C3 | API layer | `api/app.py` | Validates requests, checks the anonymous device token, routes |
 | C4 | Recommendation service | `services/recommendation.py` | Arrival slot, depart-by time, backup facility, warnings |
 | C5 | Permit rule engine | `services/permits.py` | Filters facilities by permit color and time of day |
 | C6 | Explanation service | `services/explanation.py` | Template explanation built only from forecast values |
@@ -31,7 +31,7 @@ All modules live under `src/parkwindow/`.
 | I-5 | `OccupancySource.fetch(start, end)` | Async, nightly | `pipeline/sources.py` |
 | I-6 | `scripts/fetch_schedule.py --term`, then `CampusSchedule` | Once per term | `scripts/`, `pipeline/schedule.py` |
 | I-7 | `explain(data)` | Sync, in process | `services/explanation.py` |
-| I-8 | `POST /v1/models/{id}/approve` | Sync | `api/app.py` |
+| I-8 | `run score`, `run approve`, `run restrict` | Command line | `pipeline/run.py` |
 
 ## Rules of the road
 
@@ -43,4 +43,4 @@ All modules live under `src/parkwindow/`.
 
 ## Forecasting rules
 
-The numeric rules from Section 7.5 live in `config.py` so they can be tuned in one place: slot length, forecast window, the 5-space margin, 4 weeks of history, the 80% target likelihood and approval threshold, and the stale-data limit.
+The numeric rules from the report's Solution design section live in `config.py` so they can be tuned in one place: slot length, forecast window, the 5-space margin, 4 weeks of history, the 80% target likelihood and approval threshold, and the stale-data limit.

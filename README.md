@@ -21,29 +21,29 @@ ParkWindow is a **proof of concept**. FAU Parking and Transportation Services ha
 
 ## Architecture
 
-ParkWindow is a layered client-server application with a nightly Data Intelligence pipeline. Component IDs match Section 7.2 of the Solution Design Report.
+ParkWindow is a layered client-server application with a nightly Data Intelligence pipeline. Component IDs match the Solution Architecture section of the Solution Design Report.
 
 | ID | Component | Layer | Module |
 | --- | --- | --- | --- |
 | C1 | Commuter web app | Presentation | `src/parkwindow/web/` |
-| C2 | Reviewer workbench | Presentation | `src/parkwindow/web/` |
+| C2 | Reviewer commands | Presentation | `src/parkwindow/pipeline/run.py` (command line) |
 | C3 | API layer | Application | `src/parkwindow/api/app.py` |
 | C4 | Recommendation service | Application | `src/parkwindow/services/recommendation.py` |
 | C5 | Permit rule engine | Application | `src/parkwindow/services/permits.py` |
 | C6 | Explanation service | Application | `src/parkwindow/services/explanation.py` |
-| C7 | Feedback service | Application | `src/parkwindow/services/feedback.py` |
+| C7 | Feedback service | Application | Not built |
 | C8 | Ingestion job | Pipeline | `src/parkwindow/pipeline/ingestion.py` |
 | C9 | Forecast job | Pipeline | `src/parkwindow/pipeline/forecast.py` |
 | C10 | Accuracy monitor | Pipeline | `src/parkwindow/pipeline/accuracy.py` |
 | C11 | Database (SQLite) | Data | `src/parkwindow/db.py` |
 
-Supporting modules: `models.py` holds the records from Section 7.3, `config.py` holds the forecasting rules from Section 7.5, and `pipeline/sources.py` defines the occupancy adapter (interface I-5) that lets real data replace synthetic data without changing anything downstream.
+Supporting modules: `models.py` holds the data records, `config.py` holds every forecasting rule and garage setting with its source, and `pipeline/sources.py` defines the occupancy adapter (interface I-5) that lets real data replace synthetic data without changing anything downstream.
 
 Three control points keep bad output away from commuters:
 
 1. **Model gate.** Forecasts start as Draft; only a reviewer-approved (Validated) model version is served.
 2. **Permit filter.** Only facilities the permit allows at the arrival time are ever recommended.
-3. **Claim check.** Every time, number, and facility in an AI-written explanation must appear in the forecast data, or a template sentence is used instead.
+3. **Explanations from forecast values only.** Every explanation is a template filled in from the forecast, so it cannot state a time, number, or garage the forecast does not support.
 
 More detail: [docs/architecture.md](docs/architecture.md) · [docs/traceability.md](docs/traceability.md)
 

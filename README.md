@@ -6,8 +6,7 @@
 
 Built for CEN 4010 (Principles of Software Engineering) at Florida Atlantic University, Fall 2026.
 
-- **Solution Design Report:** *[link to the PDF]*
-- **Recorded demo:** *[link to the video]*
+- **Solution Design Report:** [docs/ParkWindow-Solution-Design-Report.pdf](docs/ParkWindow-Solution-Design-Report.pdf)
 
 ---
 
@@ -195,7 +194,7 @@ The synthetic generator combines them: the schedule decides when garages fill an
 | Arrival feedback after parking (FR-11) | Not built |
 | AI-written explanations (LLM) | Not built, by decision: templates already say everything a commuter needs, with no risk of invented numbers |
 | Reviewer web page | Replaced by the `score`, `approve`, and `restrict` commands |
-| Public deployment | Replaced by local run instructions and a recorded demo |
+| Public deployment | Replaced by local run instructions (see [Run the demo](#run-the-demo)) |
 
 ## Known limitations
 
